@@ -63,6 +63,7 @@ const DRAW = {
   log: (c, l, d) => line('M16 44L46 22', c, 22, 'butt') + line('M12 38L42 16', d, 3) + oval(17, 43, 9, 12, l) + oval(17, 43, 5, 7, 'none', d, 2),
   roll: (c, l, d) => box(16, 14, 34, 38, c, 0) + oval(16, 33, 8, 19, d) + oval(50, 33, 8, 19, l) + oval(50, 33, 3.5, 8, d) + line('M24 20V46M32 18V48', l, 2),
   ammo: (c, l, d) => [10, 26, 42].map(x => box(x, 26, 12, 32, '#d8b04a', 2) + `<path d="M${x} 27C${x} 16 ${x + 4} 9 ${x + 6} 6C${x + 8} 9 ${x + 12} 16 ${x + 12} 27z" fill="${c}"/>` + box(x + 2, 29, 3, 26, '#f0d68a', 1)).join(''),
+  bolt: (c, l, d) => `<path d="M37 5L13 36H28L23 61L51 27H35L43 5z" fill="${c}" stroke="#3b2a08" stroke-width="5" stroke-linejoin="round" paint-order="stroke"/>` + poly('37 5L13 36H20L41 10L43 5', l) + poly('28 36L23 61L51 27H44L30 45', d),
   bomb: (c, l, d) => ring(32, 36, 21, '#4b525a') + line('M12 36H52', c, 9, 'butt') + line('M20 24C24 19 30 18 34 19', '#8d959d', 4) + box(26, 7, 12, 10, d, 2) + ring(32, 36, 5, l)
 };
 const picture = (id, size = 40) => {

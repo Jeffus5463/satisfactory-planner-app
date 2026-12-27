@@ -102,7 +102,7 @@ const ITEMS={
 "PlutoniumCell":["Encased Plutonium Cell","cell","#4fb3c4",0,0],
 "ModularFrameFused":["Fused Modular Frame","hframe","#5aa0c8",0,0],
 "ModularFrameLightweight":["Radio Control Unit","radio","#5a8f6a",0,0],
-"NuclearWaste":["Uranium Waste","cell","#8a9a3a",0,1],
+"NuclearWaste":["Uranium Waste","cell","#8a9a3a",0,0],
 "SulfuricAcid":["Sulfuric Acid","drop","#cfd13a",1,0],
 "NonFissibleUranium":["Non-Fissile Uranium","powder","#79bf45",0,0],
 "CopperDust":["Copper Powder","powder","#cb7340",0,0],
@@ -152,7 +152,8 @@ const ITEMS={
 "NobeliskNuke":["Nuke Nobelisk","bomb","#79bf45",0,0],
 "Rebar_Explosive":["Explosive Rebar","rod","#c9402e",0,0],
 "NobeliskCluster":["Cluster Nobelisk","bomb","#dcb437",0,0],
-"Leaves":["Leaves","leaf","#6aa84f",0,1]
+"Leaves":["Leaves","leaf","#6aa84f",0,1],
+"Power":["Power","bolt","#ffc42e",0,0]
 };
 // RECIPES: [id, name, is alternate, building, MW, ingredients, products]
 const RECIPES=[
@@ -431,5 +432,23 @@ const RECIPES=[
 ["Screw","Screw",0,"Constructor",4,[["IronRod",10]],[["IronScrew",40]]],
 ["Cable","Cable",0,"Constructor",4,[["Wire",60]],[["Cable",30]]],
 ["Wire","Wire",0,"Constructor",4,[["CopperIngot",15]],[["Wire",30]]],
-["IngotCopper","Copper Ingot",0,"Smelter",4,[["OreCopper",30]],[["CopperIngot",30]]]
+["IngotCopper","Copper Ingot",0,"Smelter",4,[["OreCopper",30]],[["CopperIngot",30]]],
+// Generators at 100%. Power counts as a part, in MW. Fuel a minute = MW x 60 / the energy in one piece (or in 1 m3).
+["Power_Coal","Power from Coal",0,"Coal Generator",0,[["Coal",15],["Water",45]],[["Power",75]]],
+["Power_CompactedCoal","Power from Compacted Coal",0,"Coal Generator",0,[["CompactedCoal",7.142857142857143],["Water",45]],[["Power",75]]],
+["Power_PetroleumCoke","Power from Petroleum Coke",0,"Coal Generator",0,[["PetroleumCoke",25],["Water",45]],[["Power",75]]],
+["Power_LiquidFuel","Power from Fuel",0,"Fuel Generator",0,[["LiquidFuel",20]],[["Power",250]]],
+["Power_LiquidTurboFuel","Power from Turbofuel",0,"Fuel Generator",0,[["LiquidTurboFuel",7.5]],[["Power",250]]],
+["Power_RocketFuel","Power from Rocket Fuel",0,"Fuel Generator",0,[["RocketFuel",4.166666666666667]],[["Power",250]]],
+["Power_IonizedFuel","Power from Ionized Fuel",0,"Fuel Generator",0,[["IonizedFuel",3]],[["Power",250]]],
+["Power_LiquidBiofuel","Power from Liquid Biofuel",0,"Fuel Generator",0,[["LiquidBiofuel",20]],[["Power",250]]],
+["Power_NuclearFuelRod","Power from Uranium Fuel Rod",0,"Nuclear Power Plant",0,[["NuclearFuelRod",0.2],["Water",240]],[["Power",2500],["NuclearWaste",10]]],
+["Power_PlutoniumFuelRod","Power from Plutonium Fuel Rod",0,"Nuclear Power Plant",0,[["PlutoniumFuelRod",0.1],["Water",240]],[["Power",2500],["PlutoniumWaste",1]]],
+["Power_FicsoniumFuelRod","Power from Ficsonium Fuel Rod",0,"Nuclear Power Plant",0,[["FicsoniumFuelRod",1],["Water",240]],[["Power",2500]]],
+["Power_GenericBiomass","Power from Biomass",0,"Biomass Burner",0,[["GenericBiomass",10]],[["Power",30]]],
+["Power_Biofuel","Power from Solid Biofuel",0,"Biomass Burner",0,[["Biofuel",4]],[["Power",30]]],
+["Power_PackagedBiofuel","Power from Packaged Liquid Biofuel",0,"Biomass Burner",0,[["PackagedBiofuel",2.4]],[["Power",30]]],
+["Power_Wood","Power from Wood",0,"Biomass Burner",0,[["Wood",18]],[["Power",30]]],
+["Power_Leaves","Power from Leaves",0,"Biomass Burner",0,[["Leaves",120]],[["Power",30]]],
+["Power_Mycelia","Power from Mycelia",0,"Biomass Burner",0,[["Mycelia",90]],[["Power",30]]]
 ];

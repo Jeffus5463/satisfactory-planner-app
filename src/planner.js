@@ -23,12 +23,39 @@ for (const id in ITEMS) {
     || ALL.find(r => r.outs.some(o => o[0] === id));
 }
 
+// Power for a clock speed: faster machines draw more than their share.
+const CURVE = 1.321928;
+// What digging costs in MW, on normal nodes. Nitrogen wells are left out, because one well feeds many extractors.
+const MINED = ['OreIron', 'OreCopper', 'Stone', 'Coal', 'OreGold', 'RawQuartz', 'Sulfur', 'OreBauxite', 'OreUranium', 'SAM'];
+const PUMP_MW = { Water: 20, LiquidOil: 40, NitrogenGas: 0 };
+// What one miner or extractor gives at 100%: on every kind of node, and on a normal one.
+const ORE = [30, 60, 120, 240, 480], SPEEDS = { Water: [120], LiquidOil: [60, 120, 240], NitrogenGas: [30, 60, 120] };
+const USUAL = { Water: [120], LiquidOil: [120], NitrogenGas: [60] };
+const speedsOf = item => MINED.includes(item) ? ORE : SPEEDS[item];
+// The output of a group at 100%. It is kept once the clock has been moved, and worked out from the output until then.
+const digBase = (item, w) => {
+  const all = speedsOf(item);
+  if (!all) return 0;
+  if (all.includes(w.base)) return w.base;
+  if (all.includes(w.out)) return w.out;
+  const usual = USUAL[item] || [60, 120, 240], top = usual.at(-1);
+  return usual.find(b => w.out <= b) || (w.out <= top * MAX_CLOCK ? top : all.at(-1));
+};
+const digMw = (item, w) => {
+  const base = digBase(item, w);
+  return base && w.out > 0 ? (PUMP_MW[item] ?? (base <= 60 ? 5 : base <= 120 ? 15 : 45)) * (w.out / base) ** CURVE : 0;
+};
+// Every step of 50% above 100% takes a power shard, up to three.
+const shardsOf = clock => Math.max(0, Math.min(3, Math.ceil((clock - 1) / .5 - 1e-6)));
+
 const clockOf = (r, row) => row.out / (r.base * (row.s ? 2 : 1));
 const totalOf = rows => rows.reduce((t, w) => t + w.n * w.out, 0);
 
+const mwOf = (r, w, clock = clockOf(r, w)) => r.mw * clock ** CURVE * (w.s ? 4 : 1);
+
 // Everything one card makes, uses and draws.
 const run = card => {
-  if (card.item) return { ins: [], outs: [[card.item, totalOf(card.rows)]], machines: 0, mw: 0 };
+  if (card.item) return { ins: [], outs: [[card.item, totalOf(card.rows)]], machines: card.item === 'Power' ? card.rows.reduce((t, w) => t + w.n, 0) : 0, mw: card.rows.reduce((t, w) => t + w.n * digMw(card.item, w), 0) };
   const r = RECIPE[card.recipe];
   const made = totalOf(card.rows) / r.base;
   const fed = card.rows.reduce((t, w) => t + w.n * clockOf(r, w), 0);
@@ -36,39 +63,58 @@ const run = card => {
     ins: r.ins.map(([i, v]) => [i, v * fed]),
     outs: r.outs.map(([i, v]) => [i, v * made]),
     machines: card.rows.reduce((t, w) => t + w.n, 0),
-    mw: card.rows.reduce((t, w) => t + w.n * r.mw * clockOf(r, w) ** 1.321928 * (w.s ? 4 : 1), 0)
+    mw: card.rows.reduce((t, w) => t + w.n * mwOf(r, w), 0)
   };
 };
 
 // Machines are always topped up at full speed: slow ones go to 100% first, then whole machines are added.
 const fullOut = (r, w) => r.base * (w.s ? 2 : 1);
+// The output of one machine at 100%, or 0 where the clock cannot be changed.
+const atFull = (card, w) => card.item ? digBase(card.item, w) : fullOut(RECIPE[card.recipe], w);
 const isSlow = (r, w) => w.out < fullOut(r, w) - EPS;
 // What a card would gain with every machine at 100%, counted in machines.
 const slowRoom = card => {
   const r = RECIPE[card.recipe];
   return card.rows.reduce((t, w) => t + (isSlow(r, w) ? w.n * (fullOut(r, w) - w.out) : 0), 0) / r.base;
 };
+// The power it takes to run them all at 100%.
+const slowMw = card => {
+  const r = RECIPE[card.recipe];
+  return card.rows.reduce((t, w) => t + (isSlow(r, w) ? w.n * (mwOf(r, w, 1) - mwOf(r, w)) : 0), 0);
+};
 const makes = (r, item) => r.outs.find(o => o[0] === item)?.[1] || 0;
 
 // Balance the board, then walk back from the goals to find what is still missing.
 const solve = plan => {
   const made = {}, used = {}, runs = {}, sourced = new Set();
-  let machines = 0, mw = 0;
+  let machines = 0, mw = 0, shards = 0;
   const buildings = {};
   for (const card of plan.cards) {
     const x = runs[card.id] = run(card);
     x.ins.forEach(([i, v]) => add(used, i, v));
     x.outs.forEach(([i, v]) => add(made, i, v));
     machines += x.machines; mw += x.mw;
-    if (card.item) sourced.add(card.item); else add(buildings, RECIPE[card.recipe].building, x.machines);
+    card.rows.forEach(w => { const full = atFull(card, w); if (full) shards += w.n * shardsOf(w.out / full); });
+    if (card.item) sourced.add(card.item);
+    if (x.machines) add(buildings, card.item ? 'Geothermal Generator' : RECIPE[card.recipe].building, x.machines);
   }
+  // Resources with no card of their own come from miners and extractors at 120 a minute.
+  const dug = all => Object.keys(all).reduce((t, i) => t + (isRaw[i] && !sourced.has(i) && all[i] > EPS ? Math.ceil(all[i] / 120 - 1e-6) * digMw(i, { out: 120 }) : 0), 0);
+  let grid = mw;
+  mw += dug(used);
+  // Power is only balanced once something makes it or a goal asks for it.
+  const powered = 'Power' in made || plan.goals.some(g => g.item === 'Power');
+  let live = powered;
+  if (powered) used.Power = mw;
   const want = { ...used }, have = { ...made }, missing = {};
-  plan.goals.forEach(g => add(want, g.item, g.rate));
+  plan.goals.forEach(g => { add(want, g.item, g.rate); if (g.item === 'Power') grid += g.rate; });
   const queue = Object.keys(want);
   for (let i = 0; queue.length && i < 20000; i++) {
-    const item = queue.shift(), gap = (want[item] || 0) - (have[item] || 0);
+    const item = queue.shift();
+    if (item === 'Power') want.Power = grid + dug(want);
+    const gap = (want[item] || 0) - (have[item] || 0);
     if (gap < EPS || isRaw[item]) continue;
-    const card = plan.cards.find(c => c.recipe && RECIPE[c.recipe].item === item);
+    const card = plan.cards.find(c => c.recipe && RECIPE[c.recipe].item === item) || plan.cards.find(c => c.recipe === DEFAULT[item].id);
     const r = card ? RECIPE[card.recipe] : DEFAULT[item];
     const m = missing[r.id] ||= { recipe: r.id, item, built: !!card, speed: 0, n: 0 };
     let units = gap / makes(r, item);
@@ -79,6 +125,9 @@ const solve = plan => {
     m.n += n;
     r.outs.forEach(([o, v]) => add(have, o, v * (n + room)));
     r.ins.forEach(([o, v]) => { add(want, o, v * (n + room)); queue.push(o); });
+    grid += r.mw * n + (room > 1e-6 ? slowMw(card) : 0);
+    if (makes(r, 'Power')) live = true;
+    if (live) queue.push('Power');
   }
   const left = {};
   for (const i of new Set([...Object.keys(made), ...Object.keys(used)])) left[i] = (made[i] || 0) - (used[i] || 0);
@@ -95,7 +144,7 @@ const solve = plan => {
     m.spare = Math.max(0, have[m.item] - want[m.item]);
     if (!onBoard.has(m.recipe)) ghosts.push(m);
   }
-  return { made, used, want, left, free, runs, machines, mw, buildings, autos, missing, ghosts, sourced };
+  return { made, used, want, left, free, runs, machines, mw, shards, powered, buildings, autos, missing, ghosts, sourced };
 };
 
 const isShort = (s, item) => !s.autos.includes(item) && (s.left[item] || 0) < -EPS;

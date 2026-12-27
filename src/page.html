@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Machine planner</title>
-<meta name="claude:search" content="A factory planner for the game Satisfactory. You type in groups of machines and what each one makes per minute, then pick the next thing to craft from a picture list that only shows recipes you have the parts for. Set a goal such as rotors and the missing steps appear as dashed blue cards, always as whole machines at full speed. Drag the board to move, scroll to zoom, and drag the boxes. Keeps several projects, one per factory. Also known as a production planner, factory calculator or resource manager. Orange header over a concrete-coloured board of cards joined by lines.">
+<meta name="claude:search" content="A factory planner for the game Satisfactory. You type in groups of machines and what each one makes per minute, set their clock speed with a slider up to 250%, then pick the next thing to craft from a picture list that only shows recipes you have the parts for. Set a goal such as rotors and the missing steps appear as dashed blue cards, always as whole machines at full speed. Power plants (coal, fuel, nuclear, biomass, geothermal) show the power made, used and left. Drag the board to move, scroll to zoom, and drag the boxes. Keeps several projects, one per factory. Also known as a production planner, factory calculator or resource manager. Orange header over a concrete-coloured board of cards joined by lines.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -35,6 +35,7 @@
 <nav class="dock" aria-label="Add">
   <button class="btn main" id="add" data-act="add"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Machines</button>
   <button class="btn" id="bring" data-act="bring"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Resource</button>
+  <button class="btn" id="addpower" data-act="power"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Power</button>
   <button class="btn" id="setgoal" data-act="goal"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Goal</button>
 </nav>
 <dialog id="pick" aria-labelledby="ptitle">
