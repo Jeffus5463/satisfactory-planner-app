@@ -1,0 +1,2152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Machine planner</title>
+<meta name="claude:search" content="A factory planner for the game Satisfactory. You type in groups of machines and what each one makes per minute, then pick the next thing to craft from a picture list that only shows recipes you have the parts for. Set a goal such as rotors and the missing steps appear as dashed blue cards, always as whole machines at full speed. Drag the board to move, scroll to zoom, and drag the boxes. Keeps several projects, one per factory. Also known as a production planner, factory calculator or resource manager. Orange header over a concrete-coloured board of cards joined by lines.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600;700&display=swap">
+<style>
+:root {
+  color-scheme: light dark;
+  --ground: light-dark(#e3dfd5, #262523);
+  --lane: light-dark(#d5cfc2, #1f1e1c);
+  --slab: light-dark(rgb(60 50 35 / .06), rgb(255 255 255 / .035));
+  --card: light-dark(#ffffff, #383634);
+  --well: light-dark(#f1eee7, #2b2a28);
+  --pop: light-dark(#ffffff, #42403d);
+  --ink: light-dark(#1f1c17, #f6f3ed);
+  --soft: light-dark(#625c51, #bdb7ab);
+  --line: light-dark(rgb(50 40 25 / .13), rgb(255 255 255 / .12));
+  --field: light-dark(rgb(50 40 25 / .3), rgb(255 255 255 / .28));
+  --brand: light-dark(#f28c38, #a9551a);
+  --on-brand: light-dark(#2a1605, #fff6ee);
+  --blue: light-dark(#0e62a3, #8cc8f5);
+  --blue-fill: light-dark(#0e62a3, #2a75b0);
+  --holo: light-dark(#e1eef8, #30434f);
+  --bad: light-dark(#b3261e, #ffb1a8);
+  --bad-fill: light-dark(#b3261e, #b5362c);
+  --good: light-dark(#1f6a2b, #b4ecb8);
+  --good-bg: light-dark(#c3e6c4, #2f6638);
+  --sloop: light-dark(#7a3a9c, #dcb0f2);
+  --l0: light-dark(#0b7a75, #4fc7bd); --l1: light-dark(#a86400, #eeb04e); --l2: light-dark(#6f42b5, #b99cf2);
+  --l3: light-dark(#3c7a1f, #8dcf6a); --l4: light-dark(#b02a78, #f08abf); --l5: light-dark(#1f63ad, #7ab6f2);
+  --l6: light-dark(#7b4a2b, #d3a587); --l7: light-dark(#4a5563, #b7c1cc); --l8: light-dark(#716a08, #d6ce5e);
+  --shadow: 0 1px 2px rgb(40 30 15 / .1), 0 5px 16px rgb(40 30 15 / .08);
+}
+:root[data-theme=light] { color-scheme: light }
+:root[data-theme=dark] { color-scheme: dark }
+* { box-sizing: border-box; min-width: 0 }
+html, body { height: 100% }
+body { margin: 0; display: flex; flex-direction: column; background: var(--ground); color: var(--ink); font: 500 16px/1.35 Barlow, "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; overflow: hidden }
+button, input { font: inherit; color: inherit }
+button { cursor: pointer; border: 0; background: none; padding: 0; text-align: start }
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px }
+h1, h2, h3, p, ul { margin: 0; padding: 0; list-style: none }
+b { font-weight: 700 }
+.pic { flex: none; display: block }
+.photo { background: url(icons.webp) 0 0 / 1300% auto no-repeat }
+.machine { background: url(machines.webp) 0 0 / 600% auto no-repeat }
+.ic { width: 1.2em; height: 1.2em; fill: none; stroke: currentColor; stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; flex: none }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+.bad { color: var(--bad) }
+
+/* Header */
+claude-header, .top { --claude-background: var(--brand); --claude-color: var(--on-brand); --claude-height: 60px }
+.top { flex: none; display: flex; align-items: center; gap: 4px; background: var(--brand); color: var(--on-brand); min-height: 60px; padding-inline: max(20px, env(safe-area-inset-left, 0px)) 12px }
+.top h1 { flex: 0 1 240px; font-size: 24px }
+#name { width: 100%; height: 44px; border: 0; border-radius: 8px; background: none; font-weight: 700; padding: 0 8px; margin-inline-start: -8px; text-overflow: ellipsis }
+#name:hover { background: rgb(255 255 255 / .18) }
+#name:focus { background: rgb(255 255 255 / .28); outline-color: var(--on-brand) }
+.top > button { flex: none; width: 44px; height: 44px; border-radius: 8px; display: grid; place-items: center; font-size: 18px }
+#open-projects { width: auto; display: flex; align-items: center; gap: 8px; padding: 0 12px; margin: 0 12px 0 -8px; font-weight: 700; background: rgb(255 255 255 / .22) }
+#open-projects:hover { background: rgb(255 255 255 / .34) }
+#wipe { width: auto; display: flex; align-items: center; gap: 7px; padding: 0 12px; font-size: 16px; font-weight: 600 }
+.top button:hover { background: rgb(255 255 255 / .2) }
+.top button:disabled { opacity: .4; cursor: default; background: none }
+.top :focus-visible { outline-color: var(--on-brand) }
+#saved:not(.sr) { font-weight: 600; padding-inline: 8px }
+.sum { display: flex; align-items: center; gap: 4px 22px; white-space: nowrap }
+.sum > * { flex: none }
+.sum b { font-size: 24px }
+.sum button { min-height: 44px; border-radius: 8px; padding-inline: 8px; margin-inline: -8px }
+#sum { flex: 1; margin-inline-start: 16px; overflow-x: auto; scrollbar-width: none }
+#sum2 { display: none }
+.chip { flex: none; display: flex; align-items: center; gap: 6px }
+.chip b { font-size: 18px }
+
+/* Board */
+#board { flex: 1; overflow: auto; position: relative;
+  background-image: linear-gradient(var(--slab) 2px, transparent 2px), linear-gradient(90deg, var(--slab) 2px, transparent 2px); background-size: 96px 96px }
+#board.free { overflow: hidden; overflow: clip; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none }
+#board.moving, #board.moving * { cursor: grabbing !important }
+#flow { padding: 28px 28px 160px }
+.free #flow { position: absolute; left: 0; top: 0; width: 0; height: 0; padding: 0; transform-origin: 0 0 }
+.free .card { position: absolute; width: 272px }
+.free .card.goal { width: 224px }
+.free .card.held { z-index: 3; box-shadow: 0 14px 40px rgb(30 20 8 / .3), 0 0 0 2px var(--blue) }
+#wires { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; pointer-events: none }
+#wires path { fill: none; stroke-linejoin: round }
+#wires .under { stroke: var(--ground); stroke-width: 11 }
+#wires .line { stroke: var(--c); stroke-width: 4 }
+#wires .plan { stroke-dasharray: 10 8 }
+#wires .tip { fill: var(--c) }
+#wires .short { --c: var(--bad-fill) !important }
+#wires .short .line { stroke-width: 5 }
+#wires .grab { stroke: transparent; stroke-width: 18; pointer-events: stroke }
+#wires.lit :is(.line, .tip):not(.on) { opacity: .18 }
+#wires.lit .line.on { stroke-width: 6 }
+
+/* Seen from far away, a box shows only what it makes. */
+.far .card { height: var(--h); display: flex; flex-direction: column; justify-content: center; overflow: hidden }
+.far .card > :is(.rows, .ins, .btn, .two, .next, .tool, .step), .far .rate :is(small, .tool), .far .head p, .far .gauge em { display: none }
+.far .head { gap: 10px }
+.far .head .pic { width: 92px !important; height: 92px !important }
+.far .head h2, .far .goal h2 { font-size: 27px; line-height: 1.05 }
+.far .rate b { font-size: 54px }
+.far .by-machine .pic { width: 68px !important; height: 68px !important }
+.far .gauge { flex: none; height: 48px; font-size: 27px }
+.far .goal { align-items: center; gap: 4px }
+.far .goal .gauge { height: auto; min-height: 44px; font-size: 22px }
+
+/* Look around */
+.zoom { position: fixed; right: max(14px, env(safe-area-inset-right, 0px)); bottom: max(18px, env(safe-area-inset-bottom, 0px)); display: grid; border-radius: 14px; background: var(--pop); box-shadow: 0 0 0 1px var(--line), 0 10px 32px rgb(30 20 8 / .24); padding: 4px; z-index: 3 }
+.zoom[hidden] { display: none }
+.zoom button { width: 42px; height: 42px; border-radius: 10px; display: grid; place-items: center; font-size: 17px }
+.zoom button[hidden] { display: none }
+.zoom button:hover { background: var(--well) }
+
+/* Cards */
+.card { position: relative; background: var(--card); border-radius: 16px; box-shadow: var(--shadow), 0 0 0 1px var(--line); padding: 14px }
+.card.flash { animation: flash 1.4s ease-out }
+@keyframes flash { from { box-shadow: var(--shadow), 0 0 0 5px var(--blue) } }
+.head { display: flex; align-items: center; gap: 12px }
+.head > div { flex: 1 }
+.head h2 { font-size: 19px; line-height: 1.15; font-weight: 700; overflow-wrap: anywhere }
+.head p { font-size: 15px; color: var(--soft) }
+.tag { display: inline-block; font-size: 13px; line-height: 20px; font-weight: 600; padding: 0 7px; border-radius: 6px; background: light-dark(#ece7dc, #55514b); color: var(--ink) }
+.tag.goalt { background: var(--brand); color: var(--on-brand) }
+.tag.plain { background: none; color: var(--good); padding: 0 }
+.tool { flex: none; width: 40px; height: 40px; border-radius: 8px; display: grid; place-items: center; font-size: 18px; color: var(--soft) }
+.tool:hover { background: var(--well); color: var(--ink) }
+.rate { display: flex; align-items: baseline; gap: 5px; margin-top: 8px }
+.rate .tool { margin: 0 -8px 0 0; align-self: center }
+.by-machine { margin-inline-start: auto; align-self: center; margin-block: -8px }
+.ghost .by-machine { opacity: .8 }
+.rate b { font-size: 34px; line-height: 1.1; letter-spacing: -.01em }
+small { font-size: 15px; font-weight: 500; color: var(--soft) }
+
+.gauge { position: relative; height: 32px; border-radius: 8px; background: var(--well); margin-top: 8px; overflow: hidden; display: flex; align-items: center; padding-inline: 11px; font-weight: 700 }
+.gauge em { position: relative; margin-inline-start: auto; font-style: normal; font-weight: 600; font-size: 15px; color: var(--soft) }
+.gauge.good em { color: inherit }
+.gauge i { position: absolute; inset: 0 auto 0 0; background: light-dark(#ddd7ca, #55514b) }
+.gauge span { position: relative; display: flex; align-items: center; gap: 5px }
+.gauge.good { color: var(--good) }
+.gauge.good i { background: var(--good-bg) }
+.gauge.bad { color: #fff }
+.gauge.bad i { background: var(--bad-fill) }
+
+.rows { margin-top: 14px; display: grid; gap: 6px }
+.row { display: grid; grid-template-columns: 90px 12px 88px 1fr; gap: 4px; align-items: center }
+.by { color: var(--soft); text-align: center; font-size: 18px; line-height: 1 }
+.step, .num { display: flex; align-items: center; height: 40px; border-radius: 8px; background: var(--well); box-shadow: inset 0 0 0 1px var(--line) }
+.step:hover, .num:hover { box-shadow: inset 0 0 0 1px var(--field) }
+.step:focus-within, .num:focus-within { outline: 3px solid var(--blue); outline-offset: 0 }
+.step button { flex: none; width: 27px; height: 100%; display: grid; place-items: center; color: var(--soft); font-size: 13px; border-radius: 8px }
+.step button:hover { background: var(--line); color: var(--ink) }
+.step input, .num input { flex: 1; width: 0; height: 100%; border: 0; background: none; padding: 0; outline: 0; font-size: 17px; font-weight: 700 }
+.step input { text-align: center }
+.num { padding-inline: 10px 8px; gap: 3px; cursor: text }
+.num small { font-size: 14px }
+.clock { font-size: 14px; font-weight: 600; color: var(--soft); text-align: center; height: 40px; border-radius: 8px; margin-inline-end: -6px }
+.clock:hover { background: var(--well); color: var(--ink) }
+.clock.over { color: var(--bad); font-weight: 700 }
+.note { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; font-size: 15px; color: var(--bad) }
+.note button { min-height: 36px; color: var(--sloop); font-weight: 600; text-decoration: underline; text-underline-offset: 3px }
+.sl { display: inline-flex; align-items: center; gap: 6px; justify-self: start; min-height: 30px; padding-inline: 10px; border-radius: 8px; font-size: 14px; font-weight: 600; color: var(--sloop); box-shadow: inset 0 0 0 1px currentColor }
+.more { display: flex; gap: 6px }
+.more button { height: 32px; min-width: 44px; padding-inline: 10px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; font-size: 15px; font-weight: 600; color: var(--soft); position: relative }
+.more button::after { content: ""; position: absolute; inset: -4px 0 }
+.more button:hover { background: var(--well); color: var(--ink) }
+
+/* What goes in, one part on each line, so every line on the board has its own place to arrive. */
+.ins { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 6px; font-size: 16px }
+.ins li { display: flex; align-items: center; gap: 8px; min-height: 34px; line-height: 1.1 }
+.ins li span { flex: 1 }
+.ins li b { font-size: 18px }
+.ins .extra { color: var(--soft) }
+
+.btn { min-height: 44px; border-radius: 10px; padding: 0 14px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; font-weight: 700; background: var(--card); box-shadow: inset 0 0 0 1px var(--line) }
+.btn:hover { box-shadow: inset 0 0 0 1px var(--field) }
+.btn.main { background: var(--blue-fill); color: #fff; box-shadow: none }
+.btn.main small { color: inherit }
+.btn.main:hover { filter: brightness(1.12) }
+.card > .btn { width: 100%; margin-top: 12px }
+.two { display: flex; gap: 8px; margin-top: 12px }
+.two .btn { flex: none }
+.two .btn.main { flex: 1 }
+.lnk { color: var(--blue); font-weight: 600; min-height: 44px }
+.lnk:hover { text-decoration: underline; text-underline-offset: 3px }
+
+/* The round button on a card's edge adds the next thing made from it. */
+.next { position: absolute; right: -18px; top: 26px; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--blue-fill); color: #fff; font-size: 17px; box-shadow: 0 0 0 4px var(--ground); z-index: 1 }
+.next::after { content: ""; position: absolute; inset: -5px }
+.next:hover { filter: brightness(1.12) }
+
+.ghost { background: var(--holo); box-shadow: none; outline: 2px dashed var(--blue); outline-offset: -2px }
+.ghost .head .pic { opacity: .75 }
+.ghost .head p { color: var(--blue); font-weight: 700 }
+.ghost small { color: inherit; opacity: .8 }
+
+/* Goals */
+.goal { display: grid; justify-items: center; text-align: center; background: var(--brand); color: var(--on-brand); box-shadow: var(--shadow) }
+.dtop .tool { margin-inline-end: -8px }
+.goal > .tool { position: absolute; top: 4px; right: 4px; color: inherit; font-size: 15px }
+.goal > .tool:hover { background: rgb(255 255 255 / .2); color: inherit }
+.goal h2 { font-size: 19px; line-height: 1.15; margin-top: 4px }
+.goal .step { width: 100%; height: 44px; margin-top: 10px; background: light-dark(#fff9f3, #6b3711); box-shadow: none }
+.goal .step button { width: 40px; font-size: 16px; color: inherit }
+.goal .step label { flex: 1; display: flex; align-items: baseline; justify-content: center; gap: 2px; cursor: text }
+.goal .step input { font-size: 22px; flex: 0 1 auto; width: 64px; field-sizing: content; min-width: 20px; max-width: 84px }
+.goal .step small { color: inherit }
+.goal .gauge { width: 100%; height: auto; min-height: 32px; padding-block: 4px; line-height: 1.15; justify-content: center; text-align: center; background: light-dark(rgb(90 40 0 / .16), rgb(0 0 0 / .25)); padding-inline: 6px }
+@supports (field-sizing: content) { .goal .step input { width: auto; flex: none } }
+.goal .gauge:not(.good, .bad) i { background: light-dark(rgb(255 255 255 / .45), rgb(255 255 255 / .22)) }
+.goal .gauge.good i { background: light-dark(#d5efd4, #2f6638) }
+.goal :focus-visible, .goal .step:focus-within { outline-color: var(--on-brand) }
+
+/* What the goals still need */
+#todo { position: fixed; left: 50%; translate: -50% 0; bottom: calc(max(18px, env(safe-area-inset-bottom, 0px)) + 68px); display: flex; align-items: center; gap: 6px; padding: 5px 5px 5px 6px; border-radius: 14px; background: var(--holo); outline: 2px dashed var(--blue); outline-offset: -2px; box-shadow: 0 8px 24px rgb(30 20 8 / .2); z-index: 3; white-space: nowrap }
+#todo:empty { display: none }
+#todo > button:first-child { min-height: 40px; padding: 0 12px; border-radius: 10px; font-weight: 600; color: var(--blue) }
+#todo > button:first-child:hover { background: light-dark(#c9dff0, #3f5867) }
+#todo b { font-size: 18px }
+#todo .btn { min-height: 40px }
+
+/* Floating add bar */
+.dock { position: fixed; left: 50%; bottom: max(18px, env(safe-area-inset-bottom, 0px)); translate: -50% 0; display: flex; gap: 6px; padding: 6px; border-radius: 16px; background: var(--pop); box-shadow: 0 0 0 1px var(--line), 0 10px 32px rgb(30 20 8 / .24); z-index: 3 }
+.dock .btn { box-shadow: none; background: none; padding-inline: 16px }
+.dock .btn:hover { background: var(--well) }
+.dock .btn.main, .dock .btn.main:hover { background: var(--blue-fill) }
+
+.empty { width: min(640px, 100%); margin: 0 auto; padding-top: 4vh; text-align: center }
+.empty h2 { font-size: 34px; line-height: 1.1; margin-bottom: 20px }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 12px; margin-bottom: 12px }
+.tiles button { background: var(--card); border-radius: 14px; box-shadow: var(--shadow), 0 0 0 1px var(--line); padding: 14px 8px; display: grid; justify-items: center; gap: 6px; font-weight: 700; text-align: center }
+.tiles button:hover { box-shadow: var(--shadow), 0 0 0 2px var(--blue) }
+
+/* Picture list */
+dialog { border: 0; padding: 0; color: var(--ink); background: var(--pop); border-radius: 18px; box-shadow: 0 0 0 1px var(--line), 0 18px 60px rgb(0 0 0 / .32); width: min(540px, calc(100vw - 24px)); max-height: min(720px, calc(100dvh - 24px)); margin: 0; position: fixed; overflow: hidden }
+dialog[open] { display: flex; flex-direction: column }
+dialog::backdrop { background: rgb(20 15 8 / .4) }
+.dtop { flex: none; padding: 14px 16px 12px; display: grid; gap: 10px }
+.dtop .head h2 { font-size: 22px }
+.line { display: flex; align-items: center; gap: 14px }
+.find { flex: 1; display: flex; align-items: center; gap: 8px; height: 44px; padding-inline: 12px; border-radius: 10px; background: var(--well); box-shadow: inset 0 0 0 1px var(--field) }
+.find:focus-within { outline: 3px solid var(--blue); outline-offset: 0 }
+.find input { flex: 1; border: 0; background: none; height: 100%; outline: 0; padding: 0 }
+.find input::placeholder { color: var(--soft); opacity: 1 }
+.check { flex: none; display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer }
+.check[hidden] { display: none }
+.check input { width: 20px; height: 20px; margin: 0; accent-color: var(--blue-fill) }
+#list { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 0 8px 12px }
+#list h3 { font-size: 16px; font-weight: 700; padding: 14px 8px 6px; color: var(--soft) }
+#list p { padding: 10px 8px; color: var(--soft) }
+#more { width: calc(100% - 16px); margin: 8px 8px 4px }
+.opt { width: 100%; display: flex; align-items: center; gap: 12px; padding: 7px 8px; border-radius: 12px }
+.opt:hover, .opt:focus-visible { background: var(--well) }
+.opt:focus-visible { outline-offset: -3px }
+.shot { flex: none; background: light-dark(#ece8df, #57534d); border-radius: 12px; padding: 5px }
+.what { flex: 1; display: grid; gap: 3px }
+.what strong { font-weight: 700; font-size: 18px; line-height: 1.15 }
+.what em { font-style: normal; font-weight: 600; font-size: 15px }
+.mk { display: flex; flex-wrap: wrap; gap: 2px 12px; color: var(--soft); font-size: 16px }
+.mk > span { display: inline-flex; align-items: center; gap: 4px }
+.end { flex: none; display: grid; justify-items: end; gap: 3px }
+.end b { font-size: 18px }
+.end em { font-style: normal; color: var(--soft) }
+.maker { flex: none; width: 82px; display: grid; justify-items: center; gap: 1px; text-align: center }
+.maker em { font-style: normal; font-size: 13px; line-height: 1.1; font-weight: 600; color: var(--soft) }
+
+#projects[open] { display: flex }
+#projects { width: min(420px, calc(100vw - 24px)); top: 68px; left: 12px }
+#projects > .btn { flex: none; margin: 4px 12px 12px }
+#shelf { overflow-y: auto; padding: 0 8px 8px; display: grid; gap: 4px }
+.proj { display: flex; align-items: center; border-radius: 14px; padding-inline-end: 6px }
+.proj:hover { background: var(--well) }
+.proj.now { box-shadow: inset 0 0 0 2px var(--brand) }
+.proj .opt { flex: 1 }
+.proj .opt:hover { background: none }
+.proj .what em { color: var(--soft); font-weight: 500 }
+.pics { flex: none; width: 66px; height: 66px; border-radius: 12px; background: light-dark(#ece8df, #57534d); display: flex; flex-wrap: wrap; align-content: center; justify-content: center; font-size: 22px; color: var(--soft) }
+
+#sure { width: min(380px, calc(100vw - 24px)); margin: auto; inset: 0; padding: 20px }
+#sure h2 { font-size: 22px; line-height: 1.15; overflow-wrap: anywhere }
+#sure p { margin-top: 6px; color: var(--soft) }
+#sure .two { margin-top: 18px }
+#sure .btn { flex: 1 }
+.btn.danger { background: var(--bad-fill); color: #fff; box-shadow: none }
+.btn.danger:hover { filter: brightness(1.12) }
+
+#menu { width: min(340px, calc(100vw - 24px)); padding: 6px; max-height: min(520px, calc(100dvh - 24px)) }
+#menu[open] { overflow-y: auto }
+#menu button span { flex: 1 }
+#menu button { display: flex; gap: 10px; align-items: center; width: 100%; min-height: 46px; padding: 0 12px; border-radius: 12px; font-weight: 600 }
+#menu button:hover { background: var(--well) }
+#menu h2 { font-size: 18px; padding: 8px 12px 4px }
+#menu div { display: flex; align-items: center; gap: 12px; padding: 4px 12px; font-size: 17px }
+#menu div span { flex: 1 }
+#menu p { font-size: 14px; color: var(--soft); padding: 8px 12px }
+#toast { position: fixed; left: 50%; bottom: calc(max(18px, env(safe-area-inset-bottom, 0px)) + 126px); translate: -50% 0; background: light-dark(#2a2723, #f3f0ea); color: light-dark(#fffefb, #26231e); border-radius: 12px; padding: 0 6px 0 16px; min-height: 48px; display: flex; align-items: center; gap: 8px; width: max-content; max-width: calc(100vw - 32px); box-shadow: 0 8px 30px rgb(0 0 0 / .3); z-index: 5; font-weight: 600 }
+#toast[hidden] { display: none }
+#toast button { font-weight: 700; min-height: 44px; padding: 0 12px; color: light-dark(#9fd3fb, #0e62a3) }
+
+@media (max-width: 900px) {
+  #sum { display: none }
+  #sum2 { display: flex; flex: none; overflow-x: auto; min-height: 48px; padding-inline: 20px; background: var(--card); border-bottom: 1px solid var(--line) }
+  .sum b { font-size: 20px }
+  .top h1 { flex: 1 }
+  .chip b { font-size: 17px }
+}
+@media (max-width: 560px) {
+  .top { padding-inline: 16px 6px }
+  #sum2 { padding-inline: 16px; gap: 4px 20px }
+  #open-projects { padding: 0 11px; margin: 0 6px 0 -6px }
+  #open-projects span, #wipe { display: none }
+  #flow { display: flex; flex-direction: column; gap: 34px; padding: 16px 16px 186px }
+  .bare #flow { padding-bottom: 112px }
+  #wires { display: none }
+  .row { grid-template-columns: 116px 14px minmax(92px, 150px) 1fr }
+  .step, .num { height: 44px }
+  .step button { width: 36px }
+  .next { right: calc(50% - 20px); top: auto; bottom: -20px; width: 40px; height: 40px }
+  .card:has(.next) { padding-bottom: 28px }
+  .dock .btn { padding-inline: 13px }
+  dialog { inset: auto 0 0 0 !important; width: 100%; max-width: 100%; max-height: 88dvh; border-radius: 18px 18px 0 0 }
+  #projects { width: 100% }
+  #sure { padding-bottom: max(20px, env(safe-area-inset-bottom, 0px)) }
+  #menu { width: 100% }
+  .step.step input { font-size: 18px }
+}
+@media (max-width: 380px) {
+  .dock { gap: 2px }
+  .dock .btn { padding-inline: 9px; gap: 4px }
+  .row { grid-template-columns: 104px 12px minmax(88px, 1fr) 38px }
+  .step button { width: 32px }
+}
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; scroll-behavior: auto !important } }
+
+</style>
+</head>
+<body>
+<claude-header class="top">
+  <button id="open-projects" data-act="projects" title="Projects"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5V18a1.5 1.5 0 0 0 1.5 1.5h15A1.5 1.5 0 0 0 21 18V9a1.5 1.5 0 0 0-1.5-1.5H12L10 5H4.5A1.5 1.5 0 0 0 3 6.5z"/></svg><span>Projects</span></button>
+  <h1><label class="sr" for="name">Factory name</label><input id="name" data-f="name" autocomplete="off" spellcheck="false" value="Iron works"></h1>
+  <div class="sum" id="sum"></div>
+  <span id="saved" class="sr" role="status"></span>
+  <button id="undo" data-act="undo" aria-label="Undo" title="Undo"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
+  <button id="redo" data-act="redo" aria-label="Redo" title="Redo"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
+  <button id="wipe" data-act="wipe" title="Clear all"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg><span>Clear all</span></button>
+  <button id="more-menu" data-act="menu" aria-label="More" title="More"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.6"/></svg></button>
+</claude-header>
+<div class="sum" id="sum2"></div>
+<main id="board"><div id="flow"></div></main>
+<div class="zoom" id="zoom" role="group" aria-label="View">
+  <button data-act="zoomin" aria-label="Zoom in" title="Zoom in"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+  <button data-act="zoomout" aria-label="Zoom out" title="Zoom out"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+  <button data-act="fit" aria-label="Show everything" title="Show everything"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+  <button data-act="tidy" id="tidy" aria-label="Tidy up the boxes" title="Tidy up the boxes" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v4H4zM14 15h6v4h-6z"/></svg></button>
+</div>
+<div id="todo"></div>
+<nav class="dock" aria-label="Add">
+  <button class="btn main" id="add" data-act="add"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Machines</button>
+  <button class="btn" id="bring" data-act="bring"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Resource</button>
+  <button class="btn" id="setgoal" data-act="goal"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Goal</button>
+</nav>
+<dialog id="pick" aria-labelledby="ptitle">
+  <div class="dtop">
+    <div class="head" id="ptitle"></div>
+    <div class="line"><form id="find" class="find"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14a7 7 0 0 0 0-14M16.5 16.5L21 21"/></svg><input id="q" type="search" autocomplete="off" aria-label="Search" placeholder="Search"></form>
+    <label class="check" id="altbox"><input type="checkbox" id="alts" checked>Alternates</label></div>
+  </div>
+  <div id="list"></div>
+</dialog>
+<dialog id="projects" aria-labelledby="projects-title">
+  <div class="dtop"><div class="head"><div><h2 id="projects-title">Projects</h2></div><button class="tool" data-act="close" aria-label="Close"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div></div>
+  <div id="shelf"></div>
+  <button class="btn main" data-act="fresh"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New project</button>
+</dialog>
+<dialog id="menu" aria-label="Options"></dialog>
+<dialog id="sure" aria-labelledby="sure-title" aria-describedby="sure-text">
+  <h2 id="sure-title"></h2>
+  <p id="sure-text">This removes every box and goal in this project. Your other projects stay.</p>
+  <div class="two"><button class="btn" data-act="close" autofocus>Cancel</button><button class="btn danger" data-act="clear">Clear all</button></div>
+</dialog>
+<div id="toast" role="status" hidden><span></span><button>Undo</button></div>
+<script>
+{
+let PHOTOS = ["AlienDNACapsule", "AlienPowerFuel", "AlienProtein", "AluminaSolution", "AluminumCasing", "AluminumIngot", "AluminumPlate", "AluminumPlateReinforced", "AluminumScrap", "Battery", "Biofuel", "Cable", "CartridgeChaos", "CartridgeSmartProjectile", "CartridgeStandard", "Cement", "CircuitBoard", "CircuitBoardHighSpeed", "Coal", "CompactedCoal", "Computer", "ComputerSuper", "CoolingSystem", "CopperDust", "CopperIngot", "CopperSheet", "Crystal", "CrystalOscillator", "CrystalShard", "Crystal_mk2", "Crystal_mk3", "DarkEnergy", "DarkMatter", "Diamond", "DissolvedSilica", "ElectromagneticControlRod", "Fabric", "FicsiteIngot", "FicsiteMesh", "Ficsonium", "FicsoniumFuelRod", "Filter", "FluidCanister", "Fuel", "GasTank", "GenericBiomass", "GoldIngot", "Gunpowder", "GunpowderMK2", "HatcherParts", "HazmatFilter", "HeavyOilResidue", "HighSpeedConnector", "HighSpeedWire", "HogParts", "IonizedFuel", "IronIngot", "IronPlate", "IronPlateReinforced", "IronRod", "IronScrew", "ItemDescriptorPortableMiner", "Leaves", "LiquidBiofuel", "LiquidFuel", "LiquidOil", "LiquidTurboFuel", "ModularFrame", "ModularFrameFused", "ModularFrameHeavy", "ModularFrameLightweight", "Motor", "MotorLightweight", "Mycelia", "NitricAcid", "NitrogenGas", "NobeliskCluster", "NobeliskExplosive", "NobeliskGas", "NobeliskNuke", "NobeliskShockwave", "NonFissibleUranium", "NuclearFuelRod", "NuclearWaste", "OreBauxite", "OreCopper", "OreGold", "OreIron", "OreUranium", "PackagedAlumina", "PackagedBiofuel", "PackagedIonizedFuel", "PackagedNitricAcid", "PackagedNitrogenGas", "PackagedOil", "PackagedOilResidue", "PackagedRocketFuel", "PackagedSulfuricAcid", "PackagedWater", "PetroleumCoke", "Plastic", "PlutoniumCell", "PlutoniumFuelRod", "PlutoniumPellet", "PlutoniumWaste", "PolymerResin", "PressureConversionCube", "QuantumEnergy", "QuantumOscillator", "QuartzCrystal", "RawQuartz", "Rebar_Explosive", "Rebar_Spreadshot", "Rebar_Stunshot", "RocketFuel", "Rotor", "Rubber", "SAM", "SAMFluctuator", "SAMIngot", "Silica", "SingularityCell", "SpaceElevatorPart_1", "SpaceElevatorPart_10", "SpaceElevatorPart_11", "SpaceElevatorPart_12", "SpaceElevatorPart_2", "SpaceElevatorPart_3", "SpaceElevatorPart_4", "SpaceElevatorPart_5", "SpaceElevatorPart_6", "SpaceElevatorPart_7", "SpaceElevatorPart_8", "SpaceElevatorPart_9", "SpikedRebar", "SpitterParts", "Stator", "SteelIngot", "SteelPipe", "SteelPlate", "SteelPlateReinforced", "StingerParts", "Stone", "Sulfur", "SulfuricAcid", "TemporalProcessor", "TimeCrystal", "TurboFuel", "UraniumCell", "Water", "Wire", "Wood"], MACHINES = ["Assembler", "Blender", "Constructor", "Converter", "Foundry", "Manufacturer", "Miner Mk.1", "Miner Mk.2", "Miner Mk.3", "Oil Extractor", "Packager", "Particle Accelerator", "Quantum Encoder", "Refinery", "Resource Well Extractor", "Smelter", "Water Extractor"];
+// Recipe facts from the Satisfactory 1.0 data set. Rates are per minute at 100% clock.
+// ITEMS: id -> [name, picture, colour, is fluid, is raw]
+const ITEMS={
+"IronIngot":["Iron Ingot","ingot","#9ba5af",0,0],
+"IronPlate":["Iron Plate","plate","#9ba5af",0,0],
+"IronRod":["Iron Rod","rod","#9ba5af",0,0],
+"OreIron":["Iron Ore","ore","#8d6f66",0,1],
+"LiquidFuel":["Fuel","drop","#e08a2e",1,0],
+"NitrogenGas":["Nitrogen Gas","cloud","#a9b8c4",1,1],
+"Sulfur":["Sulfur","ore","#e4cd35",0,1],
+"Coal":["Coal","ore","#3a3d42",0,1],
+"RocketFuel":["Rocket Fuel","drop","#e0563f",1,0],
+"CompactedCoal":["Compacted Coal","blocks","#3a3d42",0,0],
+"LiquidTurboFuel":["Turbofuel","drop","#c9402e",1,0],
+"NitricAcid":["Nitric Acid","drop","#d9d9a6",1,0],
+"GasTank":["Empty Fluid Tank","tank","#a9b8c4",0,0],
+"PackagedRocketFuel":["Packaged Rocket Fuel","tank","#e0563f",0,0],
+"DarkMatter":["Dark Matter Crystal","crystal","#5a3fa8",0,0],
+"IonizedFuel":["Ionized Fuel","drop","#d9a72b",1,0],
+"SAMIngot":["Reanimated SAM","ingot","#7d55b8",0,0],
+"DarkEnergy":["Dark Matter Residue","drop","#5a3fa8",1,0],
+"QuantumEnergy":["Excited Photonic Matter","cloud","#e8d9ff",1,0],
+"Diamond":["Diamonds","gem","#bfe4f2",0,0],
+"CrystalOscillator":["Crystal Oscillator","chip","#e7a3c4",0,0],
+"AluminumPlate":["Alclad Aluminum Sheet","sheet","#c3d0da",0,0],
+"QuantumOscillator":["Superposition Oscillator","orb","#7a8fd0",0,0],
+"TimeCrystal":["Time Crystal","crystal","#8fd0c8",0,0],
+"ComputerSuper":["Supercomputer","computer","#c9402e",0,0],
+"FicsiteMesh":["Ficsite Trigon","trigon","#e2683a",0,0],
+"TemporalProcessor":["Neural-Quantum Processor","chip","#7d55b8",0,0],
+"SpaceElevatorPart_6":["Magnetic Field Generator","module","#5ab0a8",0,0],
+"SpaceElevatorPart_12":["AI Expansion Server","computer","#7d55b8",0,0],
+"CrystalShard":["Power Shard","shard","#6b4fd0",0,0],
+"PackagedIonizedFuel":["Packaged Ionized Fuel","tank","#d9a72b",0,0],
+"TurboFuel":["Packaged Turbofuel","can","#c9402e",0,0],
+"Wire":["Wire","wire","#cb7340",0,0],
+"SteelPipe":["Steel Pipe","pipe","#66788a",0,0],
+"SAMFluctuator":["SAM Fluctuator","radio","#7d55b8",0,0],
+"FicsiteIngot":["Ficsite Ingot","ingot","#e2683a",0,0],
+"SAM":["SAM","ore","#7d55b8",0,1],
+"SpaceElevatorPart_7":["Assembly Director System","module","#7a8fd0",0,0],
+"Water":["Water","drop","#3f97d4",1,1],
+"SpaceElevatorPart_10":["Biochemical Sculptor","module","#6aa84f",0,0],
+"AluminumIngot":["Aluminum Ingot","ingot","#c3d0da",0,0],
+"GoldIngot":["Caterium Ingot","ingot","#dcb437",0,0],
+"OreGold":["Caterium Ore","ore","#dcb437",0,1],
+"OreBauxite":["Bauxite","ore","#b4613d",0,1],
+"OreCopper":["Copper Ore","ore","#cb7340",0,1],
+"RawQuartz":["Raw Quartz","crystal","#e7a3c4",0,1],
+"Stone":["Limestone","ore","#cfc4a6",0,1],
+"OreUranium":["Uranium","ore","#79bf45",0,1],
+"FluidCanister":["Empty Canister","can","#c9b43a",0,0],
+"Wood":["Wood","log","#9a6a3a",0,1],
+"GenericBiomass":["Biomass","powder","#6aa84f",0,0],
+"CopperSheet":["Copper Sheet","sheet","#cb7340",0,0],
+"Plastic":["Plastic","blocks","#3f86cc",0,0],
+"CircuitBoard":["Circuit Board","circuit","#3f9a5f",0,0],
+"LiquidOil":["Crude Oil","drop","#54324f",1,1],
+"PolymerResin":["Polymer Resin","powder","#a7449a",0,0],
+"HeavyOilResidue":["Heavy Oil Residue","drop","#7d3d8c",1,0],
+"PetroleumCoke":["Petroleum Coke","ore","#4b4550",0,0],
+"Rubber":["Rubber","tyre","#3a3d42",0,0],
+"QuartzCrystal":["Quartz Crystal","crystal","#e7a3c4",0,0],
+"Cement":["Concrete","bag","#b9b2a4",0,0],
+"SteelIngot":["Steel Ingot","ingot","#66788a",0,0],
+"SteelPlate":["Steel Beam","beam","#66788a",0,0],
+"ModularFrame":["Modular Frame","frame","#c98a4a",0,0],
+"SpaceElevatorPart_2":["Versatile Framework","module","#d9a02b",0,0],
+"Fuel":["Packaged Fuel","can","#e08a2e",0,0],
+"Biofuel":["Solid Biofuel","blocks","#6aa84f",0,0],
+"LiquidBiofuel":["Liquid Biofuel","drop","#6aa84f",1,0],
+"PackagedBiofuel":["Packaged Liquid Biofuel","can","#6aa84f",0,0],
+"PackagedOil":["Packaged Oil","can","#54324f",0,0],
+"PackagedOilResidue":["Packaged Heavy Oil Residue","can","#7d3d8c",0,0],
+"PackagedWater":["Packaged Water","can","#3f97d4",0,0],
+"CopperIngot":["Copper Ingot","ingot","#cb7340",0,0],
+"AluminumScrap":["Aluminum Scrap","powder","#c3d0da",0,0],
+"AluminumCasing":["Aluminum Casing","casing","#c3d0da",0,0],
+"AluminaSolution":["Alumina Solution","drop","#b9c9d6",1,0],
+"Silica":["Silica","powder","#e7a3c4",0,0],
+"PackagedAlumina":["Packaged Alumina Solution","can","#b9c9d6",0,0],
+"Cable":["Cable","cable","#3a3d42",0,0],
+"IronPlateReinforced":["Reinforced Iron Plate","rplate","#9ba5af",0,0],
+"Rotor":["Rotor","rotor","#9ba5af",0,0],
+"SpaceElevatorPart_1":["Smart Plating","module","#c9402e",0,0],
+"Stator":["Stator","stator","#cb7340",0,0],
+"HighSpeedConnector":["High-Speed Connector","chip","#b34a3a",0,0],
+"SpaceElevatorPart_3":["Automated Wiring","module","#cb7340",0,0],
+"SteelPlateReinforced":["Encased Industrial Beam","ebeam","#b9b2a4",0,0],
+"Motor":["Motor","motor","#e08a3c",0,0],
+"HighSpeedWire":["Quickwire","wire","#dcb437",0,0],
+"CircuitBoardHighSpeed":["AI Limiter","chip","#dcb437",0,0],
+"IronScrew":["Screw","screw","#9ba5af",0,0],
+"ModularFrameHeavy":["Heavy Modular Frame","hframe","#c98a4a",0,0],
+"Computer":["Computer","computer","#3f86cc",0,0],
+"SpaceElevatorPart_4":["Modular Engine","module","#e08a2e",0,0],
+"SpaceElevatorPart_5":["Adaptive Control Unit","module","#3f86cc",0,0],
+"PressureConversionCube":["Pressure Conversion Cube","module","#8896a4",0,0],
+"PackagedNitrogenGas":["Packaged Nitrogen Gas","tank","#c7d3dc",0,0],
+"MotorLightweight":["Turbo Motor","motor","#4c87c9",0,0],
+"PlutoniumPellet":["Plutonium Pellet","blocks","#4fb3c4",0,0],
+"PlutoniumCell":["Encased Plutonium Cell","cell","#4fb3c4",0,0],
+"ModularFrameFused":["Fused Modular Frame","hframe","#5aa0c8",0,0],
+"ModularFrameLightweight":["Radio Control Unit","radio","#5a8f6a",0,0],
+"NuclearWaste":["Uranium Waste","cell","#8a9a3a",0,1],
+"SulfuricAcid":["Sulfuric Acid","drop","#cfd13a",1,0],
+"NonFissibleUranium":["Non-Fissile Uranium","powder","#79bf45",0,0],
+"CopperDust":["Copper Powder","powder","#cb7340",0,0],
+"ElectromagneticControlRod":["Electromagnetic Control Rod","frod","#cb7340",0,0],
+"AluminumPlateReinforced":["Heat Sink","fins","#cb7340",0,0],
+"PlutoniumFuelRod":["Plutonium Fuel Rod","frod","#4fb3c4",0,0],
+"PackagedNitricAcid":["Packaged Nitric Acid","tank","#d9d9a6",0,0],
+"SpaceElevatorPart_9":["Nuclear Pasta","orb","#c96a3a",0,0],
+"UraniumCell":["Encased Uranium Cell","cell","#79bf45",0,0],
+"CoolingSystem":["Cooling System","fins","#3f97d4",0,0],
+"Battery":["Battery","battery","#e4cd35",0,0],
+"PackagedSulfuricAcid":["Packaged Sulfuric Acid","can","#cfd13a",0,0],
+"NuclearFuelRod":["Uranium Fuel Rod","frod","#79bf45",0,0],
+"ItemDescriptorPortableMiner":["Portable Miner","motor","#e4cd35",0,0],
+"DissolvedSilica":["Dissolved Silica","drop","#e7a3c4",1,0],
+"SpaceElevatorPart_8":["Thermal Propulsion Rocket","rocket","#d8d8d4",0,0],
+"Gunpowder":["Black Powder","powder","#3a3d42",0,0],
+"PlutoniumWaste":["Plutonium Waste","cell","#3f7a86",0,0],
+"SingularityCell":["Singularity Cell","cell","#5a3fa8",0,0],
+"Ficsonium":["Ficsonium","gem","#e06fb0",0,0],
+"FicsoniumFuelRod":["Ficsonium Fuel Rod","frod","#e06fb0",0,0],
+"SpaceElevatorPart_11":["Ballistic Warp Drive","rocket","#5a3fa8",0,0],
+"Filter":["Gas Filter","tank","#3f9a5f",0,0],
+"HazmatFilter":["Iodine-Infused Filter","tank","#dcb437",0,0],
+"HogParts":["Hog Remains","remains","#a86a4a",0,1],
+"AlienProtein":["Alien Protein","drop","#e07a8a",0,0],
+"SpitterParts":["Spitter Remains","remains","#8a9a4a",0,1],
+"Mycelia":["Mycelia","slug","#d6c8b0",0,1],
+"Crystal":["Blue Power Slug","slug","#3f97d4",0,1],
+"AlienPowerFuel":["Alien Power Matrix","orb","#7d55b8",0,0],
+"StingerParts":["Stinger Remains","remains","#6a5a6a",0,1],
+"HatcherParts":["Hatcher Remains","remains","#c9a06a",0,1],
+"AlienDNACapsule":["Alien DNA Capsule","cell","#e07a8a",0,0],
+"SpikedRebar":["Iron Rebar","rod","#66788a",0,0],
+"CartridgeStandard":["Rifle Ammo","ammo","#cb7340",0,0],
+"CartridgeSmartProjectile":["Homing Rifle Ammo","ammo","#3f86cc",0,0],
+"Rebar_Stunshot":["Stun Rebar","rod","#3f97d4",0,0],
+"Fabric":["Fabric","roll","#b56a8a",0,0],
+"NobeliskExplosive":["Nobelisk","bomb","#e08a2e",0,0],
+"NobeliskGas":["Gas Nobelisk","bomb","#6aa84f",0,0],
+"Crystal_mk3":["Purple Power Slug","slug","#7d55b8",0,1],
+"Crystal_mk2":["Yellow Power Slug","slug","#e4cd35",0,1],
+"NobeliskShockwave":["Pulse Nobelisk","bomb","#3f86cc",0,0],
+"Rebar_Spreadshot":["Shatter Rebar","rod","#e7a3c4",0,0],
+"CartridgeChaos":["Turbo Rifle Ammo","ammo","#c9402e",0,0],
+"GunpowderMK2":["Smokeless Powder","powder","#8d8a80",0,0],
+"NobeliskNuke":["Nuke Nobelisk","bomb","#79bf45",0,0],
+"Rebar_Explosive":["Explosive Rebar","rod","#c9402e",0,0],
+"NobeliskCluster":["Cluster Nobelisk","bomb","#dcb437",0,0],
+"Leaves":["Leaves","leaf","#6aa84f",0,1]
+};
+// RECIPES: [id, name, is alternate, building, MW, ingredients, products]
+const RECIPES=[
+["IronPlate","Iron Plate",0,"Constructor",4,[["IronIngot",30]],[["IronPlate",20]]],
+["IronRod","Iron Rod",0,"Constructor",4,[["IronIngot",15]],[["IronRod",15]]],
+["IngotIron","Iron Ingot",0,"Smelter",4,[["OreIron",30]],[["IronIngot",30]]],
+["Alternate_RocketFuel_Nitro","Nitro Rocket Fuel",1,"Blender",75,[["LiquidFuel",100],["NitrogenGas",75],["Sulfur",100],["Coal",50]],[["RocketFuel",150],["CompactedCoal",25]]],
+["RocketFuel","Rocket Fuel",0,"Blender",75,[["LiquidTurboFuel",60],["NitricAcid",10]],[["RocketFuel",100],["CompactedCoal",10]]],
+["PackagedRocketFuel","Packaged Rocket Fuel",0,"Packager",10,[["RocketFuel",120],["GasTank",60]],[["PackagedRocketFuel",60]]],
+["UnpackageRocketFuel","Unpackage Rocket Fuel",0,"Packager",10,[["PackagedRocketFuel",60]],[["RocketFuel",120],["GasTank",60]]],
+["Alternate_IonizedFuel_Dark","Dark-Ion Fuel",1,"Converter",250,[["PackagedRocketFuel",240],["DarkMatter",80]],[["IonizedFuel",200],["CompactedCoal",40]]],
+["DarkEnergy","Dark Matter Residue",0,"Converter",250,[["SAMIngot",50]],[["DarkEnergy",100]]],
+["QuantumEnergy","Excited Photonic Matter",0,"Converter",250,[],[["QuantumEnergy",200]]],
+["DarkMatter","Dark Matter Crystal",0,"Particle Accelerator",1000,[["Diamond",30],["DarkEnergy",150]],[["DarkMatter",30]]],
+["SuperpositionOscillator","Superposition Oscillator",0,"Quantum Encoder",1000,[["DarkMatter",30],["CrystalOscillator",5],["AluminumPlate",45],["QuantumEnergy",125]],[["QuantumOscillator",5],["DarkEnergy",125]]],
+["TemporalProcessor","Neural-Quantum Processor",0,"Quantum Encoder",1000,[["TimeCrystal",15],["ComputerSuper",3],["FicsiteMesh",45],["QuantumEnergy",75]],[["TemporalProcessor",3],["DarkEnergy",75]]],
+["SpaceElevatorPart_12","AI Expansion Server",0,"Quantum Encoder",1000,[["SpaceElevatorPart_6",4],["TemporalProcessor",4],["QuantumOscillator",4],["QuantumEnergy",100]],[["SpaceElevatorPart_12",4],["DarkEnergy",100]]],
+["IonizedFuel","Ionized Fuel",0,"Refinery",30,[["RocketFuel",40],["CrystalShard",2.5]],[["IonizedFuel",40],["CompactedCoal",5]]],
+["PackagedIonizedFuel","Packaged Ionized Fuel",0,"Packager",10,[["IonizedFuel",80],["GasTank",40]],[["PackagedIonizedFuel",40]]],
+["UnpackageIonizedFuel","Unpackage Ionized Fuel",0,"Packager",10,[["PackagedIonizedFuel",40]],[["IonizedFuel",80],["GasTank",40]]],
+["Alternate_Diamond_Turbo","Turbo Diamonds",1,"Particle Accelerator",500,[["Coal",600],["TurboFuel",40]],[["Diamond",60]]],
+["SAMFluctuator","SAM Fluctuator",0,"Manufacturer",55,[["SAMIngot",60],["Wire",50],["SteelPipe",30]],[["SAMFluctuator",10]]],
+["FicsiteMesh","Ficsite Trigon",0,"Constructor",4,[["FicsiteIngot",10]],[["FicsiteMesh",30]]],
+["FicsiteIngot_Iron","Ficsite Ingot (Iron)",0,"Converter",250,[["SAMIngot",40],["IronIngot",240]],[["FicsiteIngot",10]]],
+["TimeCrystal","Time Crystal",0,"Converter",250,[["Diamond",12]],[["TimeCrystal",6]]],
+["Diamond","Diamonds",0,"Particle Accelerator",500,[["Coal",600]],[["Diamond",30]]],
+["IngotSAM","Reanimated SAM",0,"Constructor",4,[["SAM",120]],[["SAMIngot",30]]],
+["SpaceElevatorPart_10","Biochemical Sculptor",0,"Blender",1000,[["SpaceElevatorPart_7",0.5],["FicsiteMesh",40],["Water",10]],[["SpaceElevatorPart_10",2]]],
+["FicsiteIngot_AL","Ficsite Ingot (Aluminum)",0,"Converter",250,[["SAMIngot",60],["AluminumIngot",120]],[["FicsiteIngot",30]]],
+["FicsiteIngot_CAT","Ficsite Ingot (Caterium)",0,"Converter",250,[["SAMIngot",45],["GoldIngot",60]],[["FicsiteIngot",15]]],
+["Bauxite_Caterium","Bauxite (Caterium)",0,"Converter",250,[["SAMIngot",10],["OreGold",150]],[["OreBauxite",120]]],
+["Bauxite_Copper","Bauxite (Copper)",0,"Converter",250,[["SAMIngot",10],["OreCopper",180]],[["OreBauxite",120]]],
+["Caterium_Copper","Caterium Ore (Copper)",0,"Converter",250,[["SAMIngot",10],["OreCopper",150]],[["OreGold",120]]],
+["Caterium_Quartz","Caterium Ore (Quartz)",0,"Converter",250,[["SAMIngot",10],["RawQuartz",120]],[["OreGold",120]]],
+["Coal_Iron","Coal (Iron)",0,"Converter",250,[["SAMIngot",10],["OreIron",180]],[["Coal",120]]],
+["Coal_Limestone","Coal (Limestone)",0,"Converter",250,[["SAMIngot",10],["Stone",360]],[["Coal",120]]],
+["Copper_Quartz","Copper Ore (Quartz)",0,"Converter",250,[["SAMIngot",10],["RawQuartz",100]],[["OreCopper",120]]],
+["Copper_Sulfur","Copper Ore (Sulfur)",0,"Converter",250,[["SAMIngot",10],["Sulfur",120]],[["OreCopper",120]]],
+["Iron_Limestone","Iron Ore (Limestone)",0,"Converter",250,[["SAMIngot",10],["Stone",240]],[["OreIron",120]]],
+["Limestone_Sulfur","Limestone (Sulfur)",0,"Converter",250,[["SAMIngot",10],["Sulfur",20]],[["Stone",120]]],
+["Nitrogen_Bauxite","Nitrogen Gas (Bauxite)",0,"Converter",250,[["SAMIngot",10],["OreBauxite",100]],[["NitrogenGas",120]]],
+["Nitrogen_Caterium","Nitrogen Gas (Caterium)",0,"Converter",250,[["SAMIngot",10],["OreGold",120]],[["NitrogenGas",120]]],
+["Quartz_Bauxite","Raw Quartz (Bauxite)",0,"Converter",250,[["SAMIngot",10],["OreBauxite",100]],[["RawQuartz",120]]],
+["Quartz_Coal","Raw Quartz (Coal)",0,"Converter",250,[["SAMIngot",10],["Coal",240]],[["RawQuartz",120]]],
+["Sulfur_Coal","Sulfur (Coal)",0,"Converter",250,[["SAMIngot",10],["Coal",200]],[["Sulfur",120]]],
+["Sulfur_Iron","Sulfur (Iron)",0,"Converter",250,[["SAMIngot",10],["OreIron",300]],[["Sulfur",120]]],
+["Uranium_Bauxite","Uranium Ore (Bauxite)",0,"Converter",250,[["SAMIngot",10],["OreBauxite",480]],[["OreUranium",120]]],
+["Alternate_Turbofuel","Turbofuel",1,"Refinery",30,[["LiquidFuel",22.5],["CompactedCoal",15]],[["LiquidTurboFuel",18.75]]],
+["PackagedTurboFuel","Packaged Turbofuel",0,"Packager",10,[["LiquidTurboFuel",20],["FluidCanister",20]],[["TurboFuel",20]]],
+["UnpackageTurboFuel","Unpackage Turbofuel",0,"Packager",10,[["TurboFuel",20]],[["LiquidTurboFuel",20],["FluidCanister",20]]],
+["Alternate_Coal_1","Charcoal",1,"Constructor",4,[["Wood",15]],[["Coal",150]]],
+["Alternate_Coal_2","Biocoal",1,"Constructor",4,[["GenericBiomass",37.5]],[["Coal",45]]],
+["Alternate_EnrichedCoal","Compacted Coal",1,"Assembler",15,[["Coal",25],["Sulfur",25]],[["CompactedCoal",25]]],
+["CircuitBoard","Circuit Board",0,"Assembler",15,[["CopperSheet",15],["Plastic",30]],[["CircuitBoard",7.5]]],
+["LiquidFuel","Fuel",0,"Refinery",30,[["LiquidOil",60]],[["LiquidFuel",40],["PolymerResin",30]]],
+["PetroleumCoke","Petroleum Coke",0,"Refinery",30,[["HeavyOilResidue",40]],[["PetroleumCoke",120]]],
+["Plastic","Plastic",0,"Refinery",30,[["LiquidOil",30]],[["Plastic",20],["HeavyOilResidue",10]]],
+["Rubber","Rubber",0,"Refinery",30,[["LiquidOil",30]],[["Rubber",20],["HeavyOilResidue",20]]],
+["ResidualFuel","Residual Fuel",0,"Refinery",30,[["HeavyOilResidue",60]],[["LiquidFuel",40]]],
+["ResidualPlastic","Residual Plastic",0,"Refinery",30,[["PolymerResin",60],["Water",20]],[["Plastic",20]]],
+["ResidualRubber","Residual Rubber",0,"Refinery",30,[["PolymerResin",40],["Water",40]],[["Rubber",20]]],
+["Alternate_Diamond_Pink","Pink Diamonds",1,"Converter",250,[["Coal",120],["QuartzCrystal",45]],[["Diamond",15]]],
+["Alternate_Diamond_Petroleum","Petroleum Diamonds",1,"Particle Accelerator",500,[["PetroleumCoke",720]],[["Diamond",30]]],
+["Alternate_Diamond_OilBased","Oil-Based Diamonds",1,"Particle Accelerator",500,[["LiquidOil",200]],[["Diamond",40]]],
+["Alternate_Diamond_Cloudy","Cloudy Diamonds",1,"Particle Accelerator",500,[["Coal",240],["Stone",480]],[["Diamond",20]]],
+["Alternate_DarkMatter_Trap","Dark Matter Trap",1,"Particle Accelerator",1000,[["TimeCrystal",30],["DarkEnergy",150]],[["DarkMatter",60]]],
+["Alternate_DarkMatter_Crystallization","Dark Matter Crystallization",1,"Particle Accelerator",1000,[["DarkEnergy",200]],[["DarkMatter",20]]],
+["Alternate_WetConcrete","Wet Concrete",1,"Refinery",30,[["Stone",120],["Water",100]],[["Cement",80]]],
+["Alternate_TurboHeavyFuel","Turbo Heavy Fuel",1,"Refinery",30,[["HeavyOilResidue",37.5],["CompactedCoal",30]],[["LiquidTurboFuel",30]]],
+["Alternate_SteelRod","Steel Rod",1,"Constructor",4,[["SteelIngot",12]],[["IronRod",48]]],
+["SteelBeam","Steel Beam",0,"Constructor",4,[["SteelIngot",60]],[["SteelPlate",15]]],
+["SteelPipe","Steel Pipe",0,"Constructor",4,[["SteelIngot",30]],[["SteelPipe",20]]],
+["IngotSteel","Steel Ingot",0,"Foundry",16,[["OreIron",45],["Coal",45]],[["SteelIngot",45]]],
+["SpaceElevatorPart_2","Versatile Framework",0,"Assembler",15,[["ModularFrame",2.5],["SteelPlate",30]],[["SpaceElevatorPart_2",5]]],
+["Alternate_SteelCanister","Steel Canister",1,"Constructor",4,[["SteelIngot",40]],[["FluidCanister",40]]],
+["FluidCanister","Empty Canister",0,"Constructor",4,[["Plastic",30]],[["FluidCanister",60]]],
+["Fuel","Packaged Fuel",0,"Packager",10,[["LiquidFuel",40],["FluidCanister",40]],[["Fuel",40]]],
+["LiquidBiofuel","Liquid Biofuel",0,"Refinery",30,[["Biofuel",90],["Water",45]],[["LiquidBiofuel",60]]],
+["PackagedBiofuel","Packaged Liquid Biofuel",0,"Packager",10,[["LiquidBiofuel",40],["FluidCanister",40]],[["PackagedBiofuel",40]]],
+["PackagedCrudeOil","Packaged Oil",0,"Packager",10,[["LiquidOil",30],["FluidCanister",30]],[["PackagedOil",30]]],
+["PackagedOilResidue","Packaged Heavy Oil Residue",0,"Packager",10,[["HeavyOilResidue",30],["FluidCanister",30]],[["PackagedOilResidue",30]]],
+["PackagedWater","Packaged Water",0,"Packager",10,[["Water",60],["FluidCanister",60]],[["PackagedWater",60]]],
+["UnpackageBioFuel","Unpackage Liquid Biofuel",0,"Packager",10,[["PackagedBiofuel",60]],[["LiquidBiofuel",60],["FluidCanister",60]]],
+["UnpackageFuel","Unpackage Fuel",0,"Packager",10,[["Fuel",60]],[["LiquidFuel",60],["FluidCanister",60]]],
+["UnpackageOil","Unpackage Oil",0,"Packager",10,[["PackagedOil",60]],[["LiquidOil",60],["FluidCanister",60]]],
+["UnpackageOilResidue","Unpackage Heavy Oil Residue",0,"Packager",10,[["PackagedOilResidue",20]],[["HeavyOilResidue",20],["FluidCanister",20]]],
+["UnpackageWater","Unpackage Water",0,"Packager",10,[["PackagedWater",120]],[["Water",120],["FluidCanister",120]]],
+["Alternate_SteamedCopperSheet","Steamed Copper Sheet",1,"Refinery",30,[["CopperIngot",22.5],["Water",22.5]],[["CopperSheet",22.5]]],
+["Alternate_RubberConcrete","Rubber Concrete",1,"Assembler",15,[["Stone",100],["Rubber",20]],[["Cement",90]]],
+["Alternate_RecycledRubber","Recycled Rubber",1,"Refinery",30,[["Plastic",30],["LiquidFuel",30]],[["Rubber",60]]],
+["Alternate_PureQuartzCrystal","Pure Quartz Crystal",1,"Refinery",30,[["RawQuartz",67.5],["Water",37.5]],[["QuartzCrystal",52.5]]],
+["QuartzCrystal","Quartz Crystal",0,"Constructor",4,[["RawQuartz",37.5]],[["QuartzCrystal",22.5]]],
+["Alternate_PureIronIngot","Pure Iron Ingot",1,"Refinery",30,[["OreIron",35],["Water",20]],[["IronIngot",65]]],
+["Alternate_PureCopperIngot","Pure Copper Ingot",1,"Refinery",30,[["OreCopper",15],["Water",10]],[["CopperIngot",37.5]]],
+["Alternate_PureCateriumIngot","Pure Caterium Ingot",1,"Refinery",30,[["OreGold",24],["Water",24]],[["GoldIngot",12]]],
+["PureAluminumIngot","Pure Aluminum Ingot",1,"Smelter",4,[["AluminumScrap",60]],[["AluminumIngot",30]]],
+["AluminumCasing","Aluminum Casing",0,"Constructor",4,[["AluminumIngot",90]],[["AluminumCasing",60]]],
+["AluminumSheet","Alclad Aluminum Sheet",0,"Assembler",15,[["AluminumIngot",30],["CopperIngot",10]],[["AluminumPlate",30]]],
+["AluminaSolution","Alumina Solution",0,"Refinery",30,[["OreBauxite",120],["Water",180]],[["AluminaSolution",120],["Silica",50]]],
+["AluminumScrap","Aluminum Scrap",0,"Refinery",30,[["AluminaSolution",240],["Coal",120]],[["AluminumScrap",360],["Water",120]]],
+["PackagedAlumina","Packaged Alumina Solution",0,"Packager",10,[["AluminaSolution",120],["FluidCanister",120]],[["PackagedAlumina",120]]],
+["IngotAluminum","Aluminum Ingot",0,"Foundry",16,[["AluminumScrap",90],["Silica",75]],[["AluminumIngot",60]]],
+["Silica","Silica",0,"Constructor",4,[["RawQuartz",22.5]],[["Silica",37.5]]],
+["CrystalOscillator","Crystal Oscillator",0,"Manufacturer",55,[["QuartzCrystal",18],["Cable",14],["IronPlateReinforced",2.5]],[["CrystalOscillator",1]]],
+["UnpackageAlumina","Unpackage Alumina Solution",0,"Packager",10,[["PackagedAlumina",120]],[["AluminaSolution",120],["FluidCanister",120]]],
+["Alternate_PolymerResin","Polymer Resin",1,"Refinery",30,[["LiquidOil",60]],[["PolymerResin",130],["HeavyOilResidue",20]]],
+["Alternate_PlasticSmartPlating","Plastic Smart Plating",1,"Manufacturer",55,[["IronPlateReinforced",2.5],["Rotor",2.5],["Plastic",7.5]],[["SpaceElevatorPart_1",5]]],
+["Alternate_HighSpeedWiring","Automated Speed Wiring",1,"Manufacturer",55,[["Stator",3.75],["Wire",75],["HighSpeedConnector",1.875]],[["SpaceElevatorPart_3",7.5]]],
+["EncasedIndustrialBeam","Encased Industrial Beam",0,"Assembler",15,[["SteelPlate",18],["Cement",36]],[["SteelPlateReinforced",6]]],
+["Motor","Motor",0,"Assembler",15,[["Rotor",10],["Stator",10]],[["Motor",5]]],
+["Stator","Stator",0,"Assembler",15,[["SteelPipe",15],["Wire",40]],[["Stator",5]]],
+["SpaceElevatorPart_3","Automated Wiring",0,"Assembler",15,[["Stator",2.5],["Cable",50]],[["SpaceElevatorPart_3",2.5]]],
+["AILimiter","AI Limiter",0,"Assembler",15,[["CopperSheet",25],["HighSpeedWire",100]],[["CircuitBoardHighSpeed",5]]],
+["Alternate_HeavyOilResidue","Heavy Oil Residue",1,"Refinery",30,[["LiquidOil",30]],[["HeavyOilResidue",40],["PolymerResin",20]]],
+["Alternate_HeavyFlexibleFrame","Heavy Flexible Frame",1,"Manufacturer",55,[["ModularFrame",18.75],["SteelPlateReinforced",11.25],["Rubber",75],["IronScrew",390]],[["ModularFrameHeavy",3.75]]],
+["Computer","Computer",0,"Manufacturer",55,[["CircuitBoard",10],["Cable",20],["Plastic",40]],[["Computer",2.5]]],
+["ModularFrameHeavy","Heavy Modular Frame",0,"Manufacturer",55,[["ModularFrame",10],["SteelPipe",40],["SteelPlateReinforced",10],["IronScrew",240]],[["ModularFrameHeavy",2]]],
+["SpaceElevatorPart_4","Modular Engine",0,"Manufacturer",55,[["Motor",2],["Rubber",15],["SpaceElevatorPart_1",2]],[["SpaceElevatorPart_4",1]]],
+["SpaceElevatorPart_5","Adaptive Control Unit",0,"Manufacturer",55,[["SpaceElevatorPart_3",5],["CircuitBoard",5],["ModularFrameHeavy",1],["Computer",2]],[["SpaceElevatorPart_5",1]]],
+["Alternate_FusedWire","Fused Wire",1,"Assembler",15,[["CopperIngot",12],["GoldIngot",3]],[["Wire",90]]],
+["Alternate_FlexibleFramework","Flexible Framework",1,"Manufacturer",55,[["ModularFrame",3.75],["SteelPlate",22.5],["Rubber",30]],[["SpaceElevatorPart_2",7.5]]],
+["Alternate_ElectrodeCircuitBoard","Electrode Circuit Board",1,"Assembler",15,[["Rubber",20],["PetroleumCoke",40]],[["CircuitBoard",5]]],
+["Alternate_ElectroAluminumScrap","Electrode Aluminum Scrap",1,"Refinery",30,[["AluminaSolution",180],["PetroleumCoke",60]],[["AluminumScrap",300],["Water",105]]],
+["Alternate_DilutedPackagedFuel","Diluted Packaged Fuel",1,"Refinery",30,[["HeavyOilResidue",30],["PackagedWater",60]],[["Fuel",60]]],
+["Alternate_CopperRotor","Copper Rotor",1,"Assembler",15,[["CopperSheet",22.5],["IronScrew",195]],[["Rotor",11.25]]],
+["ModularFrame","Modular Frame",0,"Assembler",15,[["IronPlateReinforced",3],["IronRod",12]],[["ModularFrame",2]]],
+["Rotor","Rotor",0,"Assembler",15,[["IronRod",20],["IronScrew",100]],[["Rotor",4]]],
+["CopperSheet","Copper Sheet",0,"Constructor",4,[["CopperIngot",20]],[["CopperSheet",10]]],
+["SpaceElevatorPart_1","Smart Plating",0,"Assembler",15,[["IronPlateReinforced",2],["Rotor",2]],[["SpaceElevatorPart_1",2]]],
+["Alternate_CopperAlloyIngot","Copper Alloy Ingot",1,"Foundry",16,[["OreCopper",50],["OreIron",50]],[["CopperIngot",100]]],
+["Alternate_CokeSteelIngot","Coke Steel Ingot",1,"Foundry",16,[["OreIron",75],["PetroleumCoke",75]],[["SteelIngot",100]]],
+["Alternate_CoatedIronPlate","Coated Iron Plate",1,"Assembler",15,[["IronIngot",37.5],["Plastic",7.5]],[["IronPlate",75]]],
+["Alternate_CoatedIronCanister","Coated Iron Canister",1,"Assembler",15,[["IronPlate",30],["CopperSheet",15]],[["FluidCanister",60]]],
+["Alternate_CoatedCable","Coated Cable",1,"Refinery",30,[["Wire",37.5],["HeavyOilResidue",15]],[["Cable",67.5]]],
+["Alternate_BoltedFrame","Bolted Frame",1,"Assembler",15,[["IronPlateReinforced",7.5],["IronScrew",140]],[["ModularFrame",5]]],
+["Alternate_AdheredIronPlate","Adhered Iron Plate",1,"Assembler",15,[["IronPlate",11.25],["Rubber",3.75]],[["IronPlateReinforced",3.75]]],
+["Alternate_TurboPressureMotor","Turbo Pressure Motor",1,"Manufacturer",55,[["Motor",7.5],["PressureConversionCube",1.875],["PackagedNitrogenGas",45],["Stator",15]],[["MotorLightweight",3.75]]],
+["PlutoniumCell","Encased Plutonium Cell",0,"Assembler",15,[["PlutoniumPellet",10],["Cement",20]],[["PlutoniumCell",5]]],
+["PressureConversionCube","Pressure Conversion Cube",0,"Assembler",15,[["ModularFrameFused",1],["ModularFrameLightweight",2]],[["PressureConversionCube",1]]],
+["NitricAcid","Nitric Acid",0,"Blender",75,[["NitrogenGas",120],["Water",30],["IronPlate",10]],[["NitricAcid",30]]],
+["NonFissileUranium","Non-Fissile Uranium",0,"Blender",75,[["NuclearWaste",37.5],["Silica",25],["NitricAcid",15],["SulfuricAcid",15]],[["NonFissibleUranium",50],["Water",15]]],
+["CopperDust","Copper Powder",0,"Constructor",4,[["CopperIngot",300]],[["CopperDust",50]]],
+["Plutonium","Plutonium Pellet",0,"Particle Accelerator",500,[["NonFissibleUranium",100],["NuclearWaste",25]],[["PlutoniumPellet",30]]],
+["PlutoniumFuelRod","Plutonium Fuel Rod",0,"Manufacturer",55,[["PlutoniumCell",7.5],["SteelPlate",4.5],["ElectromagneticControlRod",1.5],["AluminumPlateReinforced",2.5]],[["PlutoniumFuelRod",0.25]]],
+["PackagedNitricAcid","Packaged Nitric Acid",0,"Packager",10,[["NitricAcid",30],["GasTank",30]],[["PackagedNitricAcid",30]]],
+["SpaceElevatorPart_9","Nuclear Pasta",0,"Particle Accelerator",1000,[["CopperDust",100],["PressureConversionCube",0.5]],[["SpaceElevatorPart_9",0.5]]],
+["UnpackageNitricAcid","Unpackage Nitric Acid",0,"Packager",10,[["PackagedNitricAcid",20]],[["NitricAcid",20],["GasTank",20]]],
+["Alternate_TurboBlendFuel","Turbo Blend Fuel",1,"Blender",75,[["LiquidFuel",15],["HeavyOilResidue",30],["Sulfur",22.5],["PetroleumCoke",22.5]],[["LiquidTurboFuel",45]]],
+["UraniumCell","Encased Uranium Cell",0,"Blender",75,[["OreUranium",50],["Cement",15],["SulfuricAcid",40]],[["UraniumCell",25],["SulfuricAcid",10]]],
+["CoolingSystem","Cooling System",0,"Blender",75,[["AluminumPlateReinforced",12],["Rubber",12],["Water",30],["NitrogenGas",150]],[["CoolingSystem",6]]],
+["Battery","Battery",0,"Blender",75,[["SulfuricAcid",50],["AluminaSolution",40],["AluminumCasing",20]],[["Battery",20],["Water",30]]],
+["ComputerSuper","Supercomputer",0,"Manufacturer",55,[["Computer",7.5],["CircuitBoardHighSpeed",3.75],["HighSpeedConnector",5.625],["Plastic",52.5]],[["ComputerSuper",1.875]]],
+["RadioControlUnit","Radio Control Unit",0,"Manufacturer",55,[["AluminumCasing",40],["CrystalOscillator",1.25],["Computer",2.5]],[["ModularFrameLightweight",2.5]]],
+["SulfuricAcid","Sulfuric Acid",0,"Refinery",30,[["Sulfur",50],["Water",50]],[["SulfuricAcid",50]]],
+["PackagedSulfuricAcid","Packaged Sulfuric Acid",0,"Packager",10,[["SulfuricAcid",40],["FluidCanister",40]],[["PackagedSulfuricAcid",40]]],
+["SpaceElevatorPart_7","Assembly Director System",0,"Assembler",15,[["SpaceElevatorPart_5",1.5],["ComputerSuper",0.75]],[["SpaceElevatorPart_7",0.75]]],
+["HighSpeedConnector","High-Speed Connector",0,"Manufacturer",55,[["HighSpeedWire",210],["Cable",37.5],["CircuitBoard",3.75]],[["HighSpeedConnector",3.75]]],
+["UnpackageSulfuricAcid","Unpackage Sulfuric Acid",0,"Packager",10,[["PackagedSulfuricAcid",60]],[["SulfuricAcid",60],["FluidCanister",60]]],
+["Alternate_SuperStateComputer","Super-State Computer",1,"Manufacturer",55,[["Computer",7.2],["ElectromagneticControlRod",2.4],["Battery",24],["Wire",60]],[["ComputerSuper",2.4]]],
+["ElectromagneticControlRod","Electromagnetic Control Rod",0,"Assembler",15,[["Stator",6],["CircuitBoardHighSpeed",4]],[["ElectromagneticControlRod",4]]],
+["NuclearFuelRod","Uranium Fuel Rod",0,"Manufacturer",55,[["UraniumCell",20],["SteelPlateReinforced",1.2],["ElectromagneticControlRod",2]],[["NuclearFuelRod",0.4]]],
+["SpaceElevatorPart_6","Magnetic Field Generator",0,"Assembler",15,[["SpaceElevatorPart_2",2.5],["ElectromagneticControlRod",1]],[["SpaceElevatorPart_6",1]]],
+["Alternate_SloppyAlumina","Sloppy Alumina",1,"Refinery",30,[["OreBauxite",200],["Water",200]],[["AluminaSolution",240]]],
+["Alternate_RadioControlSystem","Radio Control System",1,"Manufacturer",55,[["CrystalOscillator",1.5],["CircuitBoard",15],["AluminumCasing",90],["Rubber",45]],[["ModularFrameLightweight",4.5]]],
+["Alternate_PlutoniumFuelUnit","Plutonium Fuel Unit",1,"Assembler",15,[["PlutoniumCell",10],["PressureConversionCube",0.5]],[["PlutoniumFuelRod",0.5]]],
+["Alternate_OCSupercomputer","OC Supercomputer",1,"Assembler",15,[["ModularFrameLightweight",6],["CoolingSystem",6]],[["ComputerSuper",3]]],
+["HeatSink","Heat Sink",0,"Assembler",15,[["AluminumPlate",37.5],["CopperSheet",22.5]],[["AluminumPlateReinforced",7.5]]],
+["FusedModularFrame","Fused Modular Frame",0,"Blender",75,[["ModularFrameHeavy",1.5],["AluminumCasing",75],["NitrogenGas",37.5]],[["ModularFrameFused",1.5]]],
+["GasTank","Empty Fluid Tank",0,"Constructor",4,[["AluminumIngot",60]],[["GasTank",60]]],
+["PackagedNitrogen","Packaged Nitrogen Gas",0,"Packager",10,[["NitrogenGas",240],["GasTank",60]],[["PackagedNitrogenGas",60]]],
+["UnpackageNitrogen","Unpackage Nitrogen Gas",0,"Packager",10,[["PackagedNitrogenGas",60]],[["NitrogenGas",240],["GasTank",60]]],
+["Alternate_InstantScrap","Instant Scrap",1,"Blender",75,[["OreBauxite",150],["Coal",100],["SulfuricAcid",50],["Water",60]],[["AluminumScrap",300],["Water",50]]],
+["Alternate_InstantPlutoniumCell","Instant Plutonium Cell",1,"Particle Accelerator",500,[["NonFissibleUranium",75],["AluminumCasing",10]],[["PlutoniumCell",10]]],
+["Alternate_HeatFusedFrame","Heat-Fused Frame",1,"Blender",75,[["ModularFrameHeavy",3],["AluminumIngot",150],["NitricAcid",24],["LiquidFuel",30]],[["ModularFrameFused",3]]],
+["Alternate_FertileUranium","Fertile Uranium",1,"Blender",75,[["OreUranium",25],["NuclearWaste",25],["NitricAcid",15],["SulfuricAcid",25]],[["NonFissibleUranium",100],["Water",40]]],
+["Alternate_ElectricMotor","Electric Motor",1,"Assembler",15,[["ElectromagneticControlRod",3.75],["Rotor",7.5]],[["Motor",7.5]]],
+["Alternate_DilutedFuel","Diluted Fuel",1,"Blender",75,[["HeavyOilResidue",50],["Water",100]],[["LiquidFuel",100]]],
+["Alternate_CoolingDevice","Cooling Device",1,"Blender",75,[["AluminumPlateReinforced",10],["Motor",2.5],["NitrogenGas",60]],[["CoolingSystem",5]]],
+["Alternate_ClassicBattery","Classic Battery",1,"Manufacturer",55,[["Sulfur",45],["AluminumPlate",52.5],["Plastic",60],["Wire",90]],[["Battery",30]]],
+["Alternate_AutomatedMiner","Automated Miner",1,"Assembler",15,[["SteelPipe",4],["IronPlate",4]],[["ItemDescriptorPortableMiner",1]]],
+["Alternate_AlcladCasing","Alclad Casing",1,"Assembler",15,[["AluminumIngot",150],["CopperIngot",75]],[["AluminumCasing",112.5]]],
+["Alternate_SteelPipe_Molded","Molded Steel Pipe",1,"Foundry",16,[["SteelIngot",50],["Cement",30]],[["SteelPipe",50]]],
+["Alternate_SteelPipe_Iron","Iron Pipe",1,"Constructor",4,[["IronIngot",100]],[["SteelPipe",25]]],
+["Alternate_SteelCastedPlate","Steel Cast Plate",1,"Foundry",16,[["IronIngot",15],["SteelIngot",15]],[["IronPlate",45]]],
+["Alternate_SteelBeam_Molded","Molded Beam",1,"Foundry",16,[["SteelIngot",120],["Cement",80]],[["SteelPlate",45]]],
+["Alternate_SteelBeam_Aluminum","Aluminum Beam",1,"Constructor",4,[["AluminumIngot",22.5]],[["SteelPlate",22.5]]],
+["Alternate_AluminumRod","Aluminum Rod",1,"Constructor",4,[["AluminumIngot",7.5]],[["IronRod",52.5]]],
+["Alternate_AILimiter_Plastic","Plastic AI Limiter",1,"Assembler",15,[["HighSpeedWire",120],["Plastic",28]],[["CircuitBoardHighSpeed",8]]],
+["Alternate_Silica_Distilled","Distilled Silica",1,"Blender",75,[["DissolvedSilica",120],["Stone",50],["Water",100]],[["Silica",270],["Water",80]]],
+["Alternate_Quartz_Purified","Quartz Purification",1,"Refinery",30,[["RawQuartz",120],["NitricAcid",10]],[["QuartzCrystal",75],["DissolvedSilica",60]]],
+["Alternate_Quartz_Fused","Fused Quartz Crystal",1,"Foundry",16,[["RawQuartz",75],["Coal",36]],[["QuartzCrystal",54]]],
+["Alternate_IronIngot_Leached","Leached Iron ingot",1,"Refinery",30,[["OreIron",50],["SulfuricAcid",10]],[["IronIngot",100]]],
+["Alternate_IronIngot_Basic","Basic Iron Ingot",1,"Foundry",16,[["OreIron",25],["Stone",40]],[["IronIngot",50]]],
+["Alternate_CopperIngot_Tempered","Tempered Copper Ingot",1,"Foundry",16,[["OreCopper",25],["PetroleumCoke",40]],[["CopperIngot",60]]],
+["Alternate_CopperIngot_Leached","Leached Copper Ingot",1,"Refinery",30,[["OreCopper",45],["SulfuricAcid",25]],[["CopperIngot",110]]],
+["Alternate_CateriumIngot_Tempered","Tempered Caterium Ingot",1,"Foundry",16,[["OreGold",45],["PetroleumCoke",15]],[["GoldIngot",22.5]]],
+["Alternate_CateriumIngot_Leached","Leached Caterium Ingot",1,"Refinery",30,[["OreGold",54],["SulfuricAcid",30]],[["GoldIngot",36]]],
+["Alternate_Wire_2","Caterium Wire",1,"Constructor",4,[["GoldIngot",15]],[["Wire",120]]],
+["Alternate_Wire_1","Iron Wire",1,"Constructor",4,[["IronIngot",12.5]],[["Wire",22.5]]],
+["Alternate_UraniumCell_1","Infused Uranium Cell",1,"Manufacturer",55,[["OreUranium",25],["Silica",15],["Sulfur",25],["HighSpeedWire",75]],[["UraniumCell",20]]],
+["IngotCaterium","Caterium Ingot",0,"Smelter",4,[["OreGold",45]],[["GoldIngot",15]]],
+["Alternate_TurboMotor_1","Turbo Electric Motor",1,"Manufacturer",55,[["Motor",6.5625],["ModularFrameLightweight",8.4375],["ElectromagneticControlRod",4.6875],["Rotor",6.5625]],[["MotorLightweight",2.8125]]],
+["MotorTurbo","Turbo Motor",0,"Manufacturer",55,[["CoolingSystem",7.5],["ModularFrameLightweight",3.75],["Motor",7.5],["Rubber",45]],[["MotorLightweight",1.875]]],
+["SpaceElevatorPart_8","Thermal Propulsion Rocket",0,"Manufacturer",55,[["SpaceElevatorPart_4",2.5],["MotorLightweight",1],["CoolingSystem",3],["ModularFrameFused",1]],[["SpaceElevatorPart_8",1]]],
+["Alternate_Stator","Quickwire Stator",1,"Assembler",15,[["SteelPipe",16],["HighSpeedWire",60]],[["Stator",8]]],
+["Alternate_Silica","Cheap Silica",1,"Assembler",15,[["RawQuartz",22.5],["Stone",37.5]],[["Silica",52.5]]],
+["Alternate_Screw_2","Steel Screw",1,"Constructor",4,[["SteelPlate",5]],[["IronScrew",260]]],
+["Alternate_Screw","Cast Screw",1,"Constructor",4,[["IronIngot",12.5]],[["IronScrew",50]]],
+["Alternate_Rotor","Steel Rotor",1,"Assembler",15,[["SteelPipe",10],["Wire",30]],[["Rotor",5]]],
+["Alternate_EncasedIndustrialBeam","Encased Industrial Pipe",1,"Assembler",15,[["SteelPipe",24],["Cement",20]],[["SteelPlateReinforced",4]]],
+["Alternate_ReinforcedIronPlate_2","Stitched Iron Plate",1,"Assembler",15,[["IronPlate",18.75],["Wire",37.5]],[["IronPlateReinforced",5.625]]],
+["Alternate_ReinforcedIronPlate_1","Bolted Iron Plate",1,"Assembler",15,[["IronPlate",90],["IronScrew",250]],[["IronPlateReinforced",15]]],
+["Alternate_RadioControlUnit_1","Radio Connection Unit",1,"Manufacturer",55,[["AluminumPlateReinforced",15],["HighSpeedConnector",7.5],["QuartzCrystal",45]],[["ModularFrameLightweight",3.75]]],
+["Alternate_Quickwire","Fused Quickwire",1,"Assembler",15,[["GoldIngot",7.5],["CopperIngot",37.5]],[["HighSpeedWire",90]]],
+["Alternate_Plastic_1","Recycled Plastic",1,"Refinery",30,[["Rubber",30],["LiquidFuel",30]],[["Plastic",60]]],
+["Alternate_NuclearFuelRod_1","Uranium Fuel Unit",1,"Manufacturer",55,[["UraniumCell",20],["ElectromagneticControlRod",2],["CrystalOscillator",0.6],["Rotor",2]],[["NuclearFuelRod",0.6]]],
+["Alternate_Motor_1","Rigor Motor",1,"Manufacturer",55,[["Rotor",3.75],["Stator",3.75],["CrystalOscillator",1.25]],[["Motor",7.5]]],
+["Alternate_ModularFrame","Steeled Frame",1,"Assembler",15,[["IronPlateReinforced",2],["SteelPipe",10]],[["ModularFrame",3]]],
+["Alternate_IngotSteel_2","Compacted Steel Ingot",1,"Foundry",16,[["OreIron",5],["CompactedCoal",2.5]],[["SteelIngot",10]]],
+["Alternate_IngotSteel_1","Solid Steel Ingot",1,"Foundry",16,[["IronIngot",40],["Coal",40]],[["SteelIngot",60]]],
+["Alternate_IngotIron","Iron Alloy Ingot",1,"Foundry",16,[["OreIron",40],["OreCopper",10]],[["IronIngot",75]]],
+["Alternate_HighSpeedConnector","Silicon High-Speed Connector",1,"Manufacturer",55,[["HighSpeedWire",90],["Silica",37.5],["CircuitBoard",3]],[["HighSpeedConnector",3]]],
+["Alternate_ModularFrameHeavy","Heavy Encased Frame",1,"Manufacturer",55,[["ModularFrame",7.5],["SteelPlateReinforced",9.375],["SteelPipe",33.75],["Cement",20.625]],[["ModularFrameHeavy",2.8125]]],
+["Alternate_HeatSink_1","Heat Exchanger",1,"Assembler",15,[["AluminumCasing",30],["Rubber",30]],[["AluminumPlateReinforced",10]]],
+["Alternate_Gunpowder_1","Fine Black Powder",1,"Assembler",15,[["Sulfur",7.5],["CompactedCoal",15]],[["Gunpowder",45]]],
+["Alternate_ElectromagneticControlRod_1","Electromagnetic Connection Rod",1,"Assembler",15,[["Stator",8],["HighSpeedConnector",4]],[["ElectromagneticControlRod",8]]],
+["Alternate_CrystalOscillator","Insulated Crystal Oscillator",1,"Manufacturer",55,[["QuartzCrystal",18.75],["Rubber",13.125],["CircuitBoardHighSpeed",1.875]],[["CrystalOscillator",1.875]]],
+["Alternate_Concrete","Fine Concrete",1,"Assembler",15,[["Silica",15],["Stone",60]],[["Cement",50]]],
+["Alternate_Computer_2","Crystal Computer",1,"Assembler",15,[["CircuitBoard",5],["CrystalOscillator",1.6667]],[["Computer",3.3333]]],
+["Alternate_Computer_1","Caterium Computer",1,"Manufacturer",55,[["CircuitBoard",15],["HighSpeedWire",52.5],["Rubber",22.5]],[["Computer",3.75]]],
+["Alternate_CircuitBoard_2","Caterium Circuit Board",1,"Assembler",15,[["Plastic",12.5],["HighSpeedWire",37.5]],[["CircuitBoard",8.75]]],
+["Alternate_CircuitBoard_1","Silicon Circuit Board",1,"Assembler",15,[["CopperSheet",27.5],["Silica",27.5]],[["CircuitBoard",12.5]]],
+["Alternate_Cable_2","Quickwire Cable",1,"Assembler",15,[["HighSpeedWire",7.5],["Rubber",5]],[["Cable",27.5]]],
+["Alternate_Cable_1","Insulated Cable",1,"Assembler",15,[["Wire",45],["Rubber",30]],[["Cable",100]]],
+["Ficsonium","Ficsonium",0,"Particle Accelerator",1000,[["PlutoniumWaste",10],["SingularityCell",10],["DarkEnergy",200]],[["Ficsonium",10]]],
+["FicsoniumFuelRod","Ficsonium Fuel Rod",0,"Quantum Encoder",1000,[["Ficsonium",5],["ElectromagneticControlRod",5],["FicsiteMesh",100],["QuantumEnergy",50]],[["FicsoniumFuelRod",2.5],["DarkEnergy",50]]],
+["SingularityCell","Singularity Cell",0,"Manufacturer",0,[["SpaceElevatorPart_9",1],["DarkMatter",20],["IronPlate",100],["Cement",200]],[["SingularityCell",10]]],
+["SpaceElevatorPart_11","Ballistic Warp Drive",0,"Manufacturer",1000,[["SpaceElevatorPart_8",1],["SingularityCell",5],["QuantumOscillator",2],["DarkMatter",40]],[["SpaceElevatorPart_11",1]]],
+["FilterHazmat","Iodine-Infused Filter",0,"Manufacturer",55,[["Filter",3.75],["HighSpeedWire",30],["AluminumCasing",3.75]],[["HazmatFilter",3.75]]],
+["Quickwire","Quickwire",0,"Constructor",4,[["GoldIngot",12]],[["HighSpeedWire",60]]],
+["Biofuel","Solid Biofuel",0,"Constructor",4,[["GenericBiomass",120]],[["Biofuel",60]]],
+["Protein_Hog","Hog Protein",0,"Constructor",4,[["HogParts",20]],[["AlienProtein",20]]],
+["Protein_Spitter","Spitter Protein",0,"Constructor",4,[["SpitterParts",20]],[["AlienProtein",20]]],
+["Biomass_Mycelia","Biomass (Mycelia)",0,"Constructor",4,[["Mycelia",15]],[["GenericBiomass",150]]],
+["PowerCrystalShard_1","Power Shard (1)",0,"Constructor",4,[["Crystal",7.5]],[["CrystalShard",7.5]]],
+["Gunpowder","Black Powder",0,"Assembler",15,[["Coal",15],["Sulfur",15]],[["Gunpowder",30]]],
+["AlienPowerFuel","Alien Power Matrix",0,"Quantum Encoder",1000,[["SAMFluctuator",12.5],["CrystalShard",7.5],["QuantumOscillator",7.5],["QuantumEnergy",60]],[["AlienPowerFuel",2.5],["DarkEnergy",60]]],
+["Protein_Stinger","Stinger Protein",0,"Constructor",4,[["StingerParts",20]],[["AlienProtein",20]]],
+["Protein_Crab","Hatcher Protein",0,"Constructor",4,[["HatcherParts",20]],[["AlienProtein",20]]],
+["AlienDNACapsule","Alien DNA Capsule",0,"Constructor",4,[["AlienProtein",10]],[["AlienDNACapsule",10]]],
+["Biomass_AlienProtein","Biomass (Alien Protein)",0,"Constructor",4,[["AlienProtein",15]],[["GenericBiomass",1500]]],
+["SpikedRebar","Iron Rebar",0,"Constructor",4,[["IronRod",15]],[["SpikedRebar",15]]],
+["CartridgeSmart","Homing Rifle Ammo",0,"Assembler",15,[["CartridgeStandard",50],["HighSpeedConnector",2.5]],[["CartridgeSmartProjectile",25]]],
+["Rebar_Stunshot","Stun Rebar",0,"Assembler",15,[["SpikedRebar",10],["HighSpeedWire",50]],[["Rebar_Stunshot",10]]],
+["FilterGasMask","Gas Filter",0,"Manufacturer",55,[["Fabric",15],["Coal",30],["IronPlate",15]],[["Filter",7.5]]],
+["NobeliskGas","Gas Nobelisk",0,"Assembler",15,[["NobeliskExplosive",5],["GenericBiomass",50]],[["NobeliskGas",5]]],
+["Alternate_PolyesterFabric","Polyester Fabric",1,"Refinery",30,[["PolymerResin",30],["Water",30]],[["Fabric",30]]],
+["Fabric","Fabric",0,"Assembler",15,[["Mycelia",15],["GenericBiomass",75]],[["Fabric",15]]],
+["SyntheticPowerShard","Synthetic Power Shard",0,"Quantum Encoder",1000,[["TimeCrystal",10],["DarkMatter",10],["QuartzCrystal",60],["QuantumEnergy",60]],[["CrystalShard",5],["DarkEnergy",60]]],
+["PowerCrystalShard_3","Power Shard (5)",0,"Constructor",4,[["Crystal_mk3",2.5]],[["CrystalShard",12.5]]],
+["PowerCrystalShard_2","Power Shard (2)",0,"Constructor",4,[["Crystal_mk2",5]],[["CrystalShard",10]]],
+["NobeliskShockwave","Pulse Nobelisk",0,"Assembler",15,[["NobeliskExplosive",5],["CrystalOscillator",1]],[["NobeliskShockwave",5]]],
+["Rebar_Spreadshot","Shatter Rebar",0,"Assembler",15,[["SpikedRebar",10],["QuartzCrystal",15]],[["Rebar_Spreadshot",5]]],
+["CartridgeChaos_Packaged","Turbo Rifle Ammo",0,"Manufacturer",55,[["CartridgeStandard",125],["AluminumCasing",15],["TurboFuel",15]],[["CartridgeChaos",250]]],
+["CartridgeChaos","Turbo Rifle Ammo",0,"Blender",75,[["CartridgeStandard",125],["AluminumCasing",15],["LiquidTurboFuel",15]],[["CartridgeChaos",250]]],
+["NobeliskNuke","Nuke Nobelisk",0,"Manufacturer",55,[["NobeliskExplosive",2.5],["UraniumCell",10],["GunpowderMK2",5],["CircuitBoardHighSpeed",3]],[["NobeliskNuke",0.5]]],
+["Cartridge","Rifle Ammo",0,"Assembler",15,[["CopperSheet",15],["GunpowderMK2",10]],[["CartridgeStandard",75]]],
+["Rebar_Explosive","Explosive Rebar",0,"Manufacturer",55,[["SpikedRebar",10],["GunpowderMK2",10],["SteelPipe",10]],[["Rebar_Explosive",5]]],
+["NobeliskCluster","Cluster Nobelisk",0,"Assembler",15,[["NobeliskExplosive",7.5],["GunpowderMK2",10]],[["NobeliskCluster",2.5]]],
+["Nobelisk","Nobelisk",0,"Assembler",15,[["Gunpowder",20],["SteelPipe",20]],[["NobeliskExplosive",10]]],
+["GunpowderMK2","Smokeless Powder",0,"Refinery",30,[["Gunpowder",20],["HeavyOilResidue",10]],[["GunpowderMK2",20]]],
+["Biomass_Leaves","Biomass (Leaves)",0,"Constructor",4,[["Leaves",120]],[["GenericBiomass",60]]],
+["Biomass_Wood","Biomass (Wood)",0,"Constructor",4,[["Wood",60]],[["GenericBiomass",300]]],
+["IronPlateReinforced","Reinforced Iron Plate",0,"Assembler",15,[["IronPlate",30],["IronScrew",60]],[["IronPlateReinforced",5]]],
+["Concrete","Concrete",0,"Constructor",4,[["Stone",45]],[["Cement",15]]],
+["Screw","Screw",0,"Constructor",4,[["IronRod",10]],[["IronScrew",40]]],
+["Cable","Cable",0,"Constructor",4,[["Wire",60]],[["Cable",30]]],
+["Wire","Wire",0,"Constructor",4,[["CopperIngot",15]],[["Wire",30]]],
+["IngotCopper","Copper Ingot",0,"Smelter",4,[["OreCopper",30]],[["CopperIngot",30]]]
+];
+
+// Small drawn pictures for parts. Each one is a 64x64 drawing tinted with the part's colour.
+const shade = (hex, k) => '#' + [1, 3, 5].map(i => {
+  const v = parseInt(hex.slice(i, i + 2), 16);
+  const t = k < 0 ? v * (1 + k) : v + (255 - v) * k;
+  return Math.round(t).toString(16).padStart(2, '0');
+}).join('');
+const poly = (pts, f) => `<path d="M${pts}z" fill="${f}"/>`;
+const line = (d, s, w, cap = 'round') => `<path d="${d}" fill="none" stroke="${s}" stroke-width="${w}" stroke-linecap="${cap}" stroke-linejoin="round"/>`;
+const ring = (x, y, r, f, s = 'none', w = 0) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${f}" stroke="${s}" stroke-width="${w}"/>`;
+const oval = (x, y, a, b, f, s = 'none', w = 0) => `<ellipse cx="${x}" cy="${y}" rx="${a}" ry="${b}" fill="${f}" stroke="${s}" stroke-width="${w}"/>`;
+const box = (x, y, w, h, f, r = 2) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${f}"/>`;
+// A block seen from above: top, left and right faces.
+const cube = (x, y, w, h, t, [c, l, d]) =>
+  poly(`${x} ${y}L${x + w} ${y - h}L${x + 2 * w} ${y}L${x + w} ${y + h}`, l) +
+  poly(`${x} ${y}L${x + w} ${y + h}V${y + h + t}L${x} ${y + t}`, c) +
+  poly(`${x + 2 * w} ${y}L${x + w} ${y + h}V${y + h + t}L${x + 2 * w} ${y + t}`, d);
+
+const DRAW = {
+  ore: (c, l, d) => poly('6 48L14 30L28 28L36 46L28 56L10 56', c) + poly('14 30L28 28L24 42L12 44', l) + poly('30 50L36 24L50 18L60 38L54 56L34 56', c) + poly('36 24L50 18L48 34L38 38', l) + poly('48 34L60 38L54 56L44 54', d) + poly('24 42L36 46L28 56L20 54', d),
+  ingot: (c, l, d) => poly('8 40L18 26L50 18L58 30L56 42L22 54L8 50', c) + poly('18 26L50 18L56 28L24 38', l) + poly('24 38L56 28L56 42L22 54', d) + line('27 34L46 28.5'.replace(/^/, 'M'), shade(l, .35), 2.5),
+  plate: (c, l, d) => cube(4, 34, 28, 15, 6, [c, l, d]) + cube(4, 25, 28, 15, 5, [c, shade(l, .12), d]),
+  rplate: (c, l, d) => cube(4, 32, 28, 16, 9, [c, l, d]) + line('M18 24L46 40M46 24L18 40', d, 5, 'butt') + [[14, 32], [32, 22], [50, 32], [32, 42]].map(p => oval(p[0], p[1], 3.4, 2.4, '#4b525a')).join(''),
+  sheet: (c, l, d) => [42, 36, 30, 24].map(y => cube(5, y, 27, 14, 2, [c, l, d])).join(''),
+  rod: (c, l, d) => [[0, 8], [10, 0], [16, 14]].map(([x, y]) => line(`M${10 + x} ${42 + y}L${36 + x} ${10 + y}`, d, 8) + line(`M${9 + x} ${41 + y}L${35 + x} ${9 + y}`, l, 4)).join(''),
+  screw: (c, l, d) => [[0, 0], [22, 12]].map(([x, y]) => `<g transform="translate(${x} ${y}) rotate(-18 22 28)">` + box(17, 18, 10, 30, c, 1) + poly('17 48L27 48L22 55', d) + [22, 28, 34, 40].map(v => line(`M16 ${v + 3}L28 ${v}`, d, 2.4)).join('') + oval(22, 16, 12, 6.5, d) + oval(22, 14, 12, 6.5, l) + line('M16 14H28M22 11V17', d, 2.2) + '</g>').join(''),
+  wire: (c, l, d) => oval(32, 46, 24, 10, d) + [44, 38, 32, 26, 20].map((y, i) => oval(32, y, 23, 9.5, 'none', i % 2 ? c : l, 5)).join('') + oval(32, 20, 9, 3.5, d),
+  cable: (c, l, d) => line('M12 46C4 20 34 8 46 22S36 52 24 42S30 24 40 32', c, 7) + line('M12 45C5 21 34 10 45 22', shade(l, .1), 2) + `<g transform="rotate(-10 12 50)">` + box(5, 44, 14, 12, '#d98a3a') + line('M9 56V61M15 56V61', '#8d959d', 3, 'butt') + '</g>',
+  pipe: (c, l, d) => [[0, 9], [12, -4]].map(([x, y]) => line(`M${12 + x} ${42 + y}L${38 + x} ${18 + y}`, c, 14, 'butt') + line(`M${10 + x} ${39 + y}L${36 + x} ${15 + y}`, l, 4, 'butt') + `<g transform="rotate(47 ${38 + x} ${18 + y})">` + oval(38 + x, 18 + y, 7, 5, l) + oval(38 + x, 18 + y, 4, 2.8, '#20252a') + '</g>').join(''),
+  beam: (c, l, d) => poly('6 40L38 14L58 20L26 48', l) + poly('6 40L26 48V54L6 46', c) + poly('14 46L20 48V58L14 56', d) + poly('26 48L58 20V26L26 54', d) + poly('4 54L28 62V66L4 58', c) + poly('28 62L60 34V38L28 66', d) + poly('20 52L54 26V34L20 60', c),
+  ebeam: (c, l, d) => cube(5, 32, 27, 15, 16, [c, l, d]) + poly('20 25L32 18L44 25L32 32', '#66788a') + poly('26 25L32 21.5L38 25L32 28.5', '#3d4a57'),
+  bag: (c, l, d) => `<path d="M12 22C10 14 20 8 32 8S54 14 52 22L55 50C54 58 44 58 32 58S10 58 9 50z" fill="${c}"/><path d="M12 22C20 28 44 28 52 22C53 14 44 8 32 8S11 14 12 22z" fill="${l}"/>` + box(20, 34, 24, 14, d, 2) + line('M24 41H40', l, 3),
+  frame: (c, l, d) => line('M10 22L32 12L54 22V46L32 57L10 46z', d, 6) + line('M10 22L32 32L54 22M32 32V57', c, 6) + line('M10 22L32 12L54 22', l, 4) + [[10, 22], [54, 22], [32, 32], [32, 12]].map(p => ring(p[0], p[1], 4.5, l)).join(''),
+  hframe: (c, l, d) => cube(8, 21, 24, 12, 25, [shade(d, -.25), d, shade(d, -.4)]) + line('M8 21L32 33L56 21L32 9zM8 21V46L32 58L56 46V21M32 33V58', c, 6) + line('M12 27L28 51M52 27L36 51', l, 4) + line('M8 21L32 9L56 21', l, 3.5),
+  rotor: (c, l, d) => [0, 60, 120, 180, 240, 300].map(a => `<path d="M32 32C24 22 28 8 40 6C44 14 40 26 32 32z" fill="${a % 120 ? c : l}" transform="rotate(${a} 32 32)"/>`).join('') + ring(32, 32, 9, d) + ring(32, 32, 5, '#d98a3a') + ring(32, 32, 2, '#3a2a18'),
+  stator: (c, l, d) => ring(32, 32, 24, 'none', '#5e6b77', 8) + [0, 60, 120, 180, 240, 300].map(a => `<g transform="rotate(${a} 32 32)">` + box(26, 11, 12, 13, c, 2) + line('M27 15H37M27 20H37', l, 2) + '</g>').join('') + ring(32, 32, 7, 'none', d, 2),
+  motor: (c, l, d) => box(8, 20, 36, 28, c, 5) + box(8, 20, 36, 8, l, 4) + [16, 23, 30, 37].map(x => box(x, 22, 3, 24, d, 1)).join('') + box(42, 26, 8, 16, '#66717c', 2) + box(50, 31, 10, 6, '#aab4bd', 1) + box(12, 48, 28, 6, '#4b525a', 1) + box(18, 12, 14, 9, '#4b525a', 2),
+  fins: (c, l, d) => box(8, 44, 48, 10, d, 2) + [10, 18, 26, 34, 42, 50].map((x, i) => box(x, 12, 5, 33, i % 2 ? c : l, 1)).join(''),
+  battery: (c, l, d) => box(12, 16, 40, 38, '#4b525a', 4) + box(16, 26, 32, 24, c, 2) + box(18, 9, 8, 8, '#9aa3ad', 1) + box(38, 9, 8, 8, '#9aa3ad', 1) + poly('34 28L25 40H31L29 48L39 36H33', '#23282d'),
+  casing: (c, l, d) => cube(6, 24, 26, 14, 20, [c, shade(d, -.35), d]) + poly('12 24L32 13.5L52 24L32 34.5', shade(d, -.5)) + line('M6 24L32 10L58 24', l, 3),
+  trigon: (c, l, d) => poly('32 6L58 52L6 52', d) + poly('32 14L50 47L14 47', c) + poly('32 14L32 36L14 47', l) + ring(32, 38, 5, d),
+  module: (c, l, d) => cube(6, 22, 26, 13, 24, ['#59636d', '#848f99', '#454d56']) + poly('15 22L32 13.5L49 22L32 30.5', c) + poly('10 30L28 39V50L10 41', c) + poly('10 30L28 39V42L10 33', l) + ring(44, 40, 5, d) + ring(44, 40, 2.4, l),
+  rocket: (c, l, d) => `<path d="M32 4C44 14 46 30 43 46H21C18 30 20 14 32 4z" fill="${c}"/><path d="M32 4C22 14 19 30 21 46H29C27 30 27 14 32 4z" fill="${l}"/>` + poly('21 34L10 50L21 48', '#d9572e') + poly('43 34L54 50L43 48', '#b8431f') + ring(33, 24, 5, '#3f86cc') + poly('25 48H39L32 62', '#f2a33c'),
+  orb: (c, l, d) => ring(32, 32, 24, d) + ring(31, 31, 20, c) + `<path d="M14 26C20 12 38 10 46 20C36 18 24 20 14 26z" fill="${l}"/>` + line('M9 36C22 46 44 46 55 34', shade(l, .3), 3),
+  blocks: (c, l, d) => cube(4, 42, 14, 7, 9, [c, l, d]) + cube(32, 42, 14, 7, 9, [c, l, d]) + cube(18, 24, 14, 7, 9, [c, l, d]),
+  tyre: (c, l, d) => [46, 36, 26].map(y => oval(32, y, 25, 11, c) + oval(32, y - 3, 25, 11, shade(l, .06)) + oval(32, y - 3, 11, 4.5, '#141618')).join(''),
+  powder: (c, l, d) => `<path d="M4 54C12 46 20 22 32 20S52 46 60 54z" fill="${c}"/><path d="M32 20C22 22 16 40 8 51C20 46 28 34 32 20z" fill="${l}"/>` + [[26, 42], [38, 36], [44, 48], [18, 49], [33, 50], [36, 27]].map(p => ring(p[0], p[1], 2, d)).join(''),
+  drop: (c, l, d) => `<path d="M32 5C44 22 52 30 52 41A20 20 0 0 1 12 41C12 30 20 22 32 5z" fill="${c}"/><path d="M52 41A20 20 0 0 1 17 53C34 54 44 42 40 17C47 27 52 33 52 41z" fill="${d}"/><path d="M20 40C20 33 24 28 28 22" fill="none" stroke="${l}" stroke-width="4.5" stroke-linecap="round"/>`,
+  cloud: (c, l, d) => ring(20, 38, 14, c) + ring(44, 38, 13, d) + ring(33, 27, 16, c) + box(18, 38, 28, 14, c, 6) + ring(28, 24, 9, l),
+  crystal: (c, l, d) => poly('14 54L10 32L18 20L25 34L24 54', c) + poly('18 20L25 34L24 54L18 54', d) + poly('24 56L22 24L33 6L43 24L41 56', c) + poly('33 6L43 24L41 56L33 56', d) + poly('22 24L33 6L31 28L30 50', l) + poly('41 54L44 36L51 28L56 38L53 54', c) + poly('44 36L51 28L49 50', l),
+  gem: (c, l, d) => poly('6 26L18 12H46L58 26L32 56', c) + poly('18 12H46L40 26H24', l) + poly('40 26L58 26L32 56', d) + poly('24 26H40L32 56', shade(c, .25)),
+  shard: (c, l, d) => poly('24 58L18 24L34 4L44 26L36 60', c) + poly('34 4L44 26L36 60L32 30', d) + poly('18 24L34 4L30 34L27 50', l),
+  circuit: (c, l, d) => cube(4, 30, 28, 16, 5, [c, shade(c, .08), d]) + poly('24 30L33 25L42 30L33 35', '#23282d') + line('M12 30L22 24.5M18 35L25 31M32 42L38 38M42 24L47 27.5M22 38L28 41', l, 2.2) + [[14, 28], [46, 34], [32, 18]].map(p => oval(p[0], p[1], 2.6, 1.8, '#e0b84a')).join(''),
+  chip: (c, l, d) => [16, 25, 34, 43].map(v => line(`M${v + 2} 6V58M6 ${v + 2}H58`, '#9aa3ad', 3, 'butt')).join('') + box(12, 12, 40, 40, '#2d3339', 4) + box(19, 19, 26, 26, c, 3) + box(19, 19, 26, 8, l, 3),
+  computer: (c, l, d) => box(6, 8, 52, 38, '#4b525a', 4) + box(11, 13, 42, 27, shade(d, -.4), 2) + line('M16 20H34M16 27H42M16 34H28', l, 3) + box(26, 46, 12, 6, '#373d43', 0) + box(16, 51, 32, 6, c, 2),
+  radio: (c, l, d) => box(8, 22, 48, 34, c, 5) + box(8, 22, 48, 8, l, 4) + ring(24, 43, 9, '#2d3339') + ring(24, 43, 4.5, d) + box(38, 36, 13, 5, '#e0b84a', 1) + box(38, 45, 13, 5, '#2d3339', 1) + line('M46 22L54 5', '#8d959d', 3),
+  frod: (c, l, d) => [14, 30].map((x, i) => box(x, 8 + i * 4, 14, 46, '#7c8791', 5) + box(x, 18 + i * 4, 14, 26, c, 0) + box(x + 2, 18 + i * 4, 4, 26, l, 0) + box(x + 3, 4 + i * 4, 8, 5, '#4b525a', 1)).join('') + '',
+  cell: (c, l, d) => box(14, 10, 36, 46, '#6a747e', 8) + box(20, 19, 24, 28, c, 4) + box(23, 21, 6, 24, l, 3) + box(12, 8, 40, 8, '#4b525a', 3) + box(12, 50, 40, 8, '#4b525a', 3),
+  can: (c, l, d) => box(12, 16, 40, 42, c, 5) + box(12, 16, 12, 42, l, 5) + line('M22 28L42 50M42 28L22 50', d, 4) + box(16, 8, 12, 9, '#4b525a', 2) + line('M34 14C38 6 48 8 48 16', d, 4),
+  tank: (c, l, d) => box(18, 14, 28, 46, c, 12) + box(21, 18, 7, 36, l, 3.5) + box(26, 5, 12, 10, '#4b525a', 2) + line('M22 9H42', '#8d959d', 4) + box(18, 34, 28, 6, d, 0),
+  slug: (c, l, d) => `<path d="M6 50C8 34 20 34 26 26S46 8 54 16S54 34 48 42S34 56 6 50z" fill="${c}"/><path d="M12 46C20 36 34 34 46 18" fill="none" stroke="${l}" stroke-width="5" stroke-linecap="round"/>` + ring(48, 20, 2.5, d),
+  remains: (c, l, d) => `<path d="M8 44C6 28 20 16 34 18S58 32 56 44S40 56 28 54S10 54 8 44z" fill="${c}"/><path d="M14 38C18 26 30 22 40 26" fill="none" stroke="${l}" stroke-width="5" stroke-linecap="round"/>` + poly('46 22L54 8L56 28', d) + ring(44, 38, 3, d),
+  leaf: (c, l, d) => `<path d="M8 56C6 26 24 8 58 8C58 40 38 56 8 56z" fill="${c}"/>` + line('M8 56L46 20M22 43V28M32 33V20M26 39H42', l, 3),
+  log: (c, l, d) => line('M16 44L46 22', c, 22, 'butt') + line('M12 38L42 16', d, 3) + oval(17, 43, 9, 12, l) + oval(17, 43, 5, 7, 'none', d, 2),
+  roll: (c, l, d) => box(16, 14, 34, 38, c, 0) + oval(16, 33, 8, 19, d) + oval(50, 33, 8, 19, l) + oval(50, 33, 3.5, 8, d) + line('M24 20V46M32 18V48', l, 2),
+  ammo: (c, l, d) => [10, 26, 42].map(x => box(x, 26, 12, 32, '#d8b04a', 2) + `<path d="M${x} 27C${x} 16 ${x + 4} 9 ${x + 6} 6C${x + 8} 9 ${x + 12} 16 ${x + 12} 27z" fill="${c}"/>` + box(x + 2, 29, 3, 26, '#f0d68a', 1)).join(''),
+  bomb: (c, l, d) => ring(32, 36, 21, '#4b525a') + line('M12 36H52', c, 9, 'butt') + line('M20 24C24 19 30 18 34 19', '#8d959d', 4) + box(26, 7, 12, 10, d, 2) + ring(32, 36, 5, l)
+};
+const picture = (id, size = 40) => {
+  const k = PHOTOS.indexOf(id);
+  if (k >= 0) return `<i class="pic photo" style="width:${size}px;height:${size}px;background-position:${k % 13 / 12 * 100}% ${Math.floor(k / 13) / (Math.ceil(PHOTOS.length / 13) - 1) * 100}%"></i>`;
+  const [name, kind, c] = ITEMS[id];
+  return `<svg class="pic" viewBox="0 0 64 68" width="${size}" height="${size}" aria-hidden="true">${DRAW[kind](c, shade(c, .32), shade(c, -.32))}</svg>`;
+};
+// Machines come from a sheet of their own, 6 in a row.
+const machinePic = (name, size = 40) => {
+  const k = MACHINES.indexOf(name);
+  return k < 0 ? '' : `<i class="pic machine" title="${name}" style="width:${size}px;height:${size}px;background-position:${k % 6 / 5 * 100}% ${Math.floor(k / 6) / (Math.ceil(MACHINES.length / 6) - 1) * 100}%"></i>`;
+};
+
+// The planner's maths. No page code in here, so it can be tested on its own.
+const EPS = 0.005;
+const MAX_CLOCK = 2.5;
+const SLOOP_SLOTS = ['Smelter', 'Constructor', 'Assembler', 'Foundry', 'Refinery', 'Converter', 'Manufacturer', 'Blender', 'Particle Accelerator', 'Quantum Encoder'];
+const round = (n, d = 4) => +n.toFixed(d);
+const add = (o, k, v) => { o[k] = (o[k] || 0) + v; };
+
+const RECIPE = {};
+for (const [id, name, alt, building, mw, ins, outs] of RECIPES) {
+  RECIPE[id] = { id, name, alt: !!alt, building, mw, ins, outs, item: outs[0][0], base: outs[0][1] };
+}
+const ALL = Object.values(RECIPE);
+const ordinary = r => r.building !== 'Packager' && r.building !== 'Converter';
+const isRaw = {};
+for (const id in ITEMS) isRaw[id] = !!ITEMS[id][4] || !ALL.some(r => r.outs.some(o => o[0] === id));
+
+// The recipe to suggest for a part when nothing on the board makes it yet.
+const DEFAULT = {};
+for (const id in ITEMS) {
+  if (isRaw[id]) continue;
+  const all = ALL.filter(r => r.item === id), main = all.filter(ordinary);
+  DEFAULT[id] = main.find(r => !r.alt && r.name === ITEMS[id][0]) || main.find(r => !r.alt) || main[0] || all[0]
+    || ALL.find(r => r.outs.some(o => o[0] === id));
+}
+
+const clockOf = (r, row) => row.out / (r.base * (row.s ? 2 : 1));
+const totalOf = rows => rows.reduce((t, w) => t + w.n * w.out, 0);
+
+// Everything one card makes, uses and draws.
+const run = card => {
+  if (card.item) return { ins: [], outs: [[card.item, totalOf(card.rows)]], machines: 0, mw: 0 };
+  const r = RECIPE[card.recipe];
+  const made = totalOf(card.rows) / r.base;
+  const fed = card.rows.reduce((t, w) => t + w.n * clockOf(r, w), 0);
+  return {
+    ins: r.ins.map(([i, v]) => [i, v * fed]),
+    outs: r.outs.map(([i, v]) => [i, v * made]),
+    machines: card.rows.reduce((t, w) => t + w.n, 0),
+    mw: card.rows.reduce((t, w) => t + w.n * r.mw * clockOf(r, w) ** 1.321928 * (w.s ? 4 : 1), 0)
+  };
+};
+
+// Machines are always topped up at full speed: slow ones go to 100% first, then whole machines are added.
+const fullOut = (r, w) => r.base * (w.s ? 2 : 1);
+const isSlow = (r, w) => w.out < fullOut(r, w) - EPS;
+// What a card would gain with every machine at 100%, counted in machines.
+const slowRoom = card => {
+  const r = RECIPE[card.recipe];
+  return card.rows.reduce((t, w) => t + (isSlow(r, w) ? w.n * (fullOut(r, w) - w.out) : 0), 0) / r.base;
+};
+const makes = (r, item) => r.outs.find(o => o[0] === item)?.[1] || 0;
+
+// Balance the board, then walk back from the goals to find what is still missing.
+const solve = plan => {
+  const made = {}, used = {}, runs = {}, sourced = new Set();
+  let machines = 0, mw = 0;
+  const buildings = {};
+  for (const card of plan.cards) {
+    const x = runs[card.id] = run(card);
+    x.ins.forEach(([i, v]) => add(used, i, v));
+    x.outs.forEach(([i, v]) => add(made, i, v));
+    machines += x.machines; mw += x.mw;
+    if (card.item) sourced.add(card.item); else add(buildings, RECIPE[card.recipe].building, x.machines);
+  }
+  const want = { ...used }, have = { ...made }, missing = {};
+  plan.goals.forEach(g => add(want, g.item, g.rate));
+  const queue = Object.keys(want);
+  for (let i = 0; queue.length && i < 20000; i++) {
+    const item = queue.shift(), gap = (want[item] || 0) - (have[item] || 0);
+    if (gap < EPS || isRaw[item]) continue;
+    const card = plan.cards.find(c => c.recipe && RECIPE[c.recipe].item === item);
+    const r = card ? RECIPE[card.recipe] : DEFAULT[item];
+    const m = missing[r.id] ||= { recipe: r.id, item, built: !!card, speed: 0, n: 0 };
+    let units = gap / makes(r, item);
+    // The machines added run at 100%, so the parts they ask for are counted at 100% too.
+    const room = card && !m.speed ? slowRoom(card) : 0;
+    if (room > 1e-6) { m.speed = room; units = Math.max(0, units - room); }
+    const n = Math.ceil(units - 1e-4);
+    m.n += n;
+    r.outs.forEach(([o, v]) => add(have, o, v * (n + room)));
+    r.ins.forEach(([o, v]) => { add(want, o, v * (n + room)); queue.push(o); });
+  }
+  const left = {};
+  for (const i of new Set([...Object.keys(made), ...Object.keys(used)])) left[i] = (made[i] || 0) - (used[i] || 0);
+  // What is left once the goals have taken their share.
+  const free = { ...left };
+  plan.goals.forEach(g => add(free, g.item, -g.rate));
+  // Raw resources with no card of their own are counted up, never short.
+  const autos = Object.keys(want).filter(i => isRaw[i] && !sourced.has(i) && want[i] > EPS);
+  const onBoard = new Set(plan.cards.map(c => c.recipe)), ghosts = [];
+  for (const m of Object.values(missing)) {
+    m.amount = (m.n + m.speed) * RECIPE[m.recipe].base;
+    // What the rest of the board needs from it, before rounding up to whole machines.
+    m.need = Math.max(0, want[m.item] - have[m.item] + (m.n + m.speed) * makes(RECIPE[m.recipe], m.item));
+    m.spare = Math.max(0, have[m.item] - want[m.item]);
+    if (!onBoard.has(m.recipe)) ghosts.push(m);
+  }
+  return { made, used, want, left, free, runs, machines, mw, buildings, autos, missing, ghosts, sourced };
+};
+
+const isShort = (s, item) => !s.autos.includes(item) && (s.left[item] || 0) < -EPS;
+const haveSet = (plan, s) => {
+  const set = new Set(s.autos.filter(i => s.used[i] > EPS));
+  for (const c of plan.cards) (c.item ? [[c.item]] : RECIPE[c.recipe].outs).forEach(o => set.add(o[0]));
+  return set;
+};
+
+// Parts that run short anywhere behind a given part.
+const shortBehind = (plan, s, item, seen = new Set(), out = new Set()) => {
+  if (seen.has(item)) return out;
+  seen.add(item);
+  for (const c of plan.cards) if (c.recipe && RECIPE[c.recipe].outs.some(o => o[0] === item)) for (const [i] of RECIPE[c.recipe].ins) {
+    if (isShort(s, i)) out.add(i);
+    shortBehind(plan, s, i, seen, out);
+  }
+  return out;
+};
+
+// How many machines at 100% the spare parts on the board could feed.
+const enoughFor = (s, r) => Math.max(0, Math.min(...r.ins.map(([i, v]) => s.autos.includes(i) ? Infinity : (s.free[i] || 0) / v)));
+
+// Every part that can be reached from what is on the board, with how many steps away it is.
+const reachable = (have, alts) => {
+  const steps = {};
+  have.forEach(i => { steps[i] = 0; });
+  const pool = ALL.filter(r => r.ins.length && ordinary(r) && (alts || !r.alt));
+  for (let step = 1, found = true; found; step++) {
+    found = false;
+    const next = [];
+    for (const r of pool) if (r.ins.every(i => i[0] in steps)) for (const o of r.outs) if (!(o[0] in steps)) next.push(o[0]);
+    for (const i of next) { steps[i] = step; found = true; }
+  }
+  return steps;
+};
+
+// Join groups that now run at the same speed.
+const tidyRows = rows => rows.filter((w, i) => {
+  const same = rows.slice(0, i).find(k => !k.s === !w.s && Math.abs(k.out - w.out) < 1e-6);
+  if (same) same.n += w.n;
+  return !same;
+});
+// Run every slow machine on a card at 100%.
+const speedUp = card => {
+  const r = RECIPE[card.recipe];
+  card.rows.forEach(w => { if (isSlow(r, w)) w.out = fullOut(r, w); });
+  card.rows = tidyRows(card.rows);
+};
+// Top a card up by an amount per minute, with full-speed machines only.
+const fill = (card, amount, newId) => {
+  const r = RECIPE[card.recipe], room = slowRoom(card);
+  if (room > 1e-6) speedUp(card);
+  const n = Math.ceil(amount / r.base - room - 1e-4);
+  if (n > 0) card.rows = tidyRows([...card.rows, { id: newId(), n, out: r.base }]);
+  return card;
+};
+
+// Everything on the board with the parts it takes and gives. Depth counts the steps from the resources.
+const graph = (plan, s) => {
+  const nodes = [
+    ...s.autos.map(i => ({ key: 'auto-' + i, kind: 'auto', item: i, ins: [], outs: [i] })),
+    ...plan.cards.map(c => c.item
+      ? { key: c.id, kind: 'source', card: c, ins: [], outs: [c.item] }
+      : { key: c.id, kind: 'card', card: c, ins: RECIPE[c.recipe].ins.map(i => i[0]), outs: RECIPE[c.recipe].outs.map(i => i[0]) }),
+    ...s.ghosts.map(g => ({ key: 'ghost-' + g.recipe, kind: 'ghost', ghost: g, ins: RECIPE[g.recipe].ins.map(i => i[0]), outs: RECIPE[g.recipe].outs.map(i => i[0]) })),
+    ...plan.goals.map(g => ({ key: g.id, kind: 'goal', goal: g, ins: [g.item], outs: [] }))
+  ];
+  const makers = {};
+  nodes.forEach(n => n.outs.forEach(o => (makers[o] ||= []).push(n)));
+  const depth = (n, path) => {
+    if (n.depth !== undefined) return n.depth;
+    if (path.has(n)) return 0;
+    path.add(n);
+    const d = Math.max(-1, ...n.ins.flatMap(i => (makers[i] || []).filter(m => !path.has(m)).map(m => depth(m, path)))) + 1;
+    path.delete(n);
+    return n.depth = d;
+  };
+  nodes.forEach(n => depth(n, new Set()));
+  const links = nodes.flatMap(n => n.ins.flatMap(i => (makers[i] || []).filter(m => m !== n).map(m => ({ from: m, to: n, item: i }))));
+  return { nodes: nodes.sort((a, b) => a.depth - b.depth), links };
+};
+
+// Where the boxes go and how the lines run between them. No page code in here, so it can be tested on its own.
+// A box is { key, x, y, w, h, inY: {part: y}, outY: {part: y} }, with inY and outY measured from its top.
+const ROW_GAP = 32;
+
+// Keep the order, keep the gaps, and otherwise sit as close as possible to the wished-for places.
+const settle = (heights, gap, wish) => {
+  let at = 0;
+  const from = heights.map(h => { const v = at; at += h + gap; return v; }), pools = [];
+  wish.forEach((w, i) => {
+    pools.push({ sum: w - from[i], n: 1 });
+    while (pools.length > 1 && pools.at(-2).sum / pools.at(-2).n > pools.at(-1).sum / pools.at(-1).n) {
+      const last = pools.pop(); pools.at(-1).sum += last.sum; pools.at(-1).n += last.n;
+    }
+  });
+  let i = 0;
+  return pools.flatMap(p => Array.from({ length: p.n }, () => p.sum / p.n + from[i++]));
+};
+
+// Columns from left to right, ordered so that few lines cross and most run straight.
+const arrange = (nodes, links) => {
+  const ahead = links.filter(l => l.from.depth < l.to.depth), takes = new Map(nodes.map(n => [n, []])), feeds = new Map(nodes.map(n => [n, []]));
+  ahead.forEach(l => { feeds.get(l.from).push(l.to); takes.get(l.to).push(l.from); });
+  // Something with one source or none sits right before the first box that needs it.
+  [...nodes].sort((a, b) => b.depth - a.depth).forEach(n => {
+    n.col = n.depth;
+    if (feeds.get(n).length && new Set(takes.get(n)).size < 2) n.col = Math.max(n.depth, Math.min(...feeds.get(n).map(m => m.col)) - 1);
+  });
+  const used = [...new Set(nodes.map(n => n.col))].sort((a, b) => a - b), cols = used.map(() => []);
+  nodes.forEach(n => { n.col = used.indexOf(n.col); cols[n.col].push(n); });
+  // A line that passes a column holds a place of its own in it, so it has room to get through.
+  const edges = [], through = {}, busy = used.map(() => new Set());
+  for (const { from, to, item } of ahead) {
+    let last = from;
+    for (let c = from.col + 1; c < to.col; c++) {
+      const id = `${from.key} ${item} ${c}`;
+      if (!through[id]) { cols[c].push(through[id] = { pass: true, h: 0, inY: {}, outY: {} }); edges.push([last, through[id], item]); }
+      last = through[id];
+    }
+    edges.push([last, to, item]);
+    for (let c = from.col; c < to.col; c++) busy[c].add(from.key + item);
+  }
+  const back = new Map(), next = new Map();
+  cols.flat().forEach(n => { back.set(n, []); next.set(n, []); });
+  edges.forEach(([a, b, i]) => { back.get(b).push([a, i]); next.get(a).push([b, i]); });
+  // Parts go in low on a box and come out high. Lining up the tops instead keeps the board from climbing like stairs.
+  const out = (n, i) => n.outY[i] ?? 0, into = (n, i) => n.lift === undefined ? n.inY[i] ?? 0 : n.inY[i] - n.lift;
+  nodes.forEach(n => { const list = Object.values(n.inY); n.lift = n.outs.length && list.length ? Math.min(...list) - Math.min(...Object.values(n.outY)) : 0; });
+
+  const number = () => cols.forEach(col => col.forEach((n, i) => { n.at = (i + .5) / col.length; n.no = i; }));
+  const crossings = () => {
+    let total = 0;
+    const by = cols.map(() => []);
+    edges.forEach(([a, b, i]) => { by[cols.findIndex(c => c.includes(a))].push([a.no, b.no + into(b, i) / 1e4]); });
+    by.forEach(list => list.forEach(([a, b], k) => { for (let j = 0; j < k; j++) if ((list[j][0] - a) * (list[j][1] - b) < 0) total++; }));
+    return total;
+  };
+  number();
+  let best = crossings(), order = cols.map(c => [...c]);
+  for (let round = 0; round < 10 && best; round++) {
+    const right = round % 2 === 0;
+    (right ? cols : [...cols].reverse()).forEach(col => {
+      const near = right ? back : next;
+      const mean = n => { const list = near.get(n); return list.length ? list.reduce((t, [m, i]) => t + m.at + (right ? out(m, i) : into(m, i)) / 1e5, 0) / list.length : n.at; };
+      const m = new Map(col.map(n => [n, mean(n)]));
+      col.sort((a, b) => m.get(a) - m.get(b));
+      col.forEach((n, i) => { n.at = (i + .5) / col.length; n.no = i; });
+    });
+    const now = crossings();
+    if (now < best) { best = now; order = cols.map(c => [...c]); }
+  }
+  order.forEach((c, i) => { cols[i] = c; });
+  number();
+
+  cols.forEach(col => { let y = 0; col.forEach(n => { n.y = y; y += n.h + ROW_GAP; }); });
+  for (let round = 0; round < 12; round++) {
+    const side = round > 9 ? 2 : round % 2;
+    (side === 1 ? [...cols].reverse() : cols).forEach(col => {
+      const wish = col.map(n => {
+        const list = [...(side !== 1 ? back.get(n).map(([m, i]) => m.y + out(m, i) - into(n, i)) : []), ...(side !== 0 ? next.get(n).map(([m, i]) => m.y + into(m, i) - out(n, i)) : [])];
+        return list.length ? list.reduce((a, b) => a + b, 0) / list.length : n.y;
+      });
+      settle(col.map(n => n.h), ROW_GAP, wish).forEach((y, i) => { col[i].y = y; });
+    });
+  }
+  let x = 0;
+  cols.forEach((col, c) => {
+    const w = Math.max(...col.map(n => n.w || 0));
+    col.forEach(n => { n.x = x; });
+    x += w + 92 + 12 * Math.max(0, busy[c].size - 2);
+  });
+  const top = Math.min(...nodes.map(n => n.y));
+  nodes.forEach(n => { n.x = Math.round(n.x); n.y = Math.round(n.y - top); });
+};
+
+// Boxes side by side leave room for a line to turn between them.
+const ASIDE = 48;
+const hits = (a, b) => a.x < b.x + b.w + ASIDE && b.x < a.x + a.w + ASIDE && a.y < b.y + b.h + 12 && b.y < a.y + a.h + 12;
+// With boxes placed by hand: one that is in the way moves over a little, or down, so none ever overlap.
+const spread = (nodes, still) => {
+  const done = still ? [still] : [];
+  nodes.filter(n => n !== still).sort((a, b) => a.y - b.y || a.x - b.x).forEach(n => {
+    for (let hit, i = 0; hit = done.find(d => hits(n, d)); i++) {
+      const right = hit.x + hit.w + ASIDE - n.x, left = n.x + n.w + ASIDE - hit.x, down = hit.y + hit.h + ROW_GAP - n.y;
+      if (i < 6 && Math.min(right, left) < Math.min(down, 90)) n.x += right < left ? right : -left; else n.y += down;
+    }
+    done.push(n);
+  });
+};
+// A place for a new box on a board arranged by hand: right of what feeds it, or left of what uses it.
+const findPlace = (n, placed, links) => {
+  const from = links.filter(l => l.to === n && placed.includes(l.from)).map(l => l.from), to = links.filter(l => l.from === n && placed.includes(l.to)).map(l => l.to);
+  if (from.length) { const m = from.reduce((a, b) => b.x + b.w > a.x + a.w ? b : a); n.x = m.x + m.w + 104; n.y = m.y; }
+  else if (to.length) { const m = to.reduce((a, b) => b.x < a.x ? b : a); n.x = m.x - n.w - 104; n.y = m.y; }
+  else { n.x = placed.length ? Math.min(...placed.map(p => p.x)) : 0; n.y = placed.length ? Math.max(...placed.map(p => p.y + p.h)) + ROW_GAP : 0; }
+  for (let hit; hit = placed.find(p => hits(n, p));) n.y = hit.y + hit.h + ROW_GAP;
+};
+
+// ---------- Lines ----------
+// Every part gets one line that branches, runs level or upright, and keeps clear of the boxes.
+const OUT = 36, IN = 24, SIDE = 16;
+const route = (boxes, nets) => {
+  const uniq = list => list.sort((a, b) => a - b).filter((v, i, all) => !i || v - all[i - 1] > .5);
+  const xs = uniq(boxes.flatMap(b => [b.x - IN, b.x + b.w + OUT])), ys = uniq([...boxes.flatMap(b => [b.y - SIDE, b.y + b.h + SIDE]), ...nets.flatMap(n => [...n.from, ...n.to].map(p => p.y))]);
+  const X = xs.length, Y = ys.length, find = (list, v) => { let a = 0, b = list.length - 1; while (a < b) { const m = a + b >> 1; if (list[m] < v - .5) a = m + 1; else b = m; } return a; };
+  // Steps to the right (H) and down (V) that a box is in the way of.
+  const noH = new Uint8Array(X * Y), noV = new Uint8Array(X * Y);
+  for (const b of boxes) {
+    const x0 = b.x - 6, x1 = b.x + b.w + 6, y0 = b.y - 6, y1 = b.y + b.h + 6;
+    for (let j = 0; j < Y; j++) for (let i = 0; i < X; i++) {
+      if (i + 1 < X && ys[j] > y0 && ys[j] < y1 && xs[i] < x1 && xs[i + 1] > x0) noH[j * X + i] = 1;
+      if (j + 1 < Y && xs[i] > x0 && xs[i] < x1 && ys[j] < y1 && ys[j + 1] > y0) noV[j * X + i] = 1;
+    }
+  }
+  // How many other lines already run level or upright through each point.
+  const useH = new Uint8Array(X * Y), useV = new Uint8Array(X * Y);
+  const cost = new Float64Array(X * Y * 2), prev = new Int32Array(X * Y * 2);
+  const search = (starts, goals) => {
+    cost.fill(Infinity); prev.fill(-1);
+    const one = goals.size === 1 ? [...goals][0] : -1, gx = one < 0 ? 0 : xs[one % X], gy = one < 0 ? 0 : ys[one / X | 0];
+    const guess = p => one < 0 ? 0 : Math.abs(xs[p % X] - gx) + Math.abs(ys[p / X | 0] - gy);
+    const heap = [], push = (s, f) => { let i = heap.length; heap.push([f, s]); while (i) { const up = i - 1 >> 1; if (heap[up][0] <= f) break; heap[i] = heap[up]; i = up; } heap[i] = [f, s]; };
+    const pull = () => { const top = heap[0], last = heap.pop(), n = heap.length; if (n) { let i = 0; for (;;) { let k = 2 * i + 1; if (k >= n) break; if (k + 1 < n && heap[k + 1][0] < heap[k][0]) k++; if (heap[k][0] >= last[0]) break; heap[i] = heap[k]; i = k; } heap[i] = last; } return top; };
+    for (const [s, c] of starts) if (c < cost[s]) { cost[s] = c; push(s, c + guess(s >> 1)); }
+    while (heap.length) {
+      const [f, s] = pull(), p = s >> 1, o = s & 1, g = cost[s];
+      if (f > g + guess(p) + 1e-6) continue;
+      if (goals.has(p) && (o === 0 || one < 0)) { const way = [s]; while (prev[way[0]] >= 0) way.unshift(prev[way[0]]); return way.map(v => v >> 1).filter((v, i, all) => v !== all[i - 1]); }
+      const go = (q, no, d, len) => {
+        const own = d ? useV : useH, across = d ? useH : useV;
+        const c = g + len + (own[p] && own[q] ? 14 + len * .4 : 0) + across[q] * 16, t = q * 2 + d;
+        if (!no && c < cost[t] - 1e-9) { cost[t] = c; prev[t] = s; push(t, c + guess(q)); }
+      };
+      const i = p % X, j = p / X | 0;
+      if (o === 0) { if (i + 1 < X) go(p + 1, noH[p], 0, xs[i + 1] - xs[i]); if (i) go(p - 1, noH[p - 1], 0, xs[i] - xs[i - 1]); }
+      else { if (j + 1 < Y) go(p + X, noV[p], 1, ys[j + 1] - ys[j]); if (j) go(p - X, noV[p - X], 1, ys[j] - ys[j - 1]); }
+      if (g + 40 < cost[s ^ 1] - 1e-9) { cost[s ^ 1] = g + 40; prev[s ^ 1] = s; push(s ^ 1, g + 40 + guess(p)); }
+    }
+    return null;
+  };
+
+  const runs = [], done = [];
+  const far = n => Math.max(...n.to.map(q => Math.min(...n.from.map(p => Math.abs(p.x - q.x) + Math.abs(p.y - q.y)))));
+  for (const net of [...nets].sort((a, b) => far(a) - far(b))) {
+    const spot = (p, out) => find(ys, p.y) * X + find(xs, p.x + (out ? OUT : -IN)), gone = new Map(), onto = new Map(), paths = [];
+    const near = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+    const main = net.from.reduce((a, b) => net.to.reduce((t, q) => t + near(b, q), 0) < net.to.reduce((t, q) => t + near(a, q), 0) ? b : a), start = spot(main, true);
+    gone.set(start, [-1, 0]);
+    for (const q of [...net.to].sort((a, b) => near(main, a) - near(main, b))) {
+      const way = search([...gone].map(([p, [, o]]) => [p * 2 + o, 0]), new Set([spot(q)]));
+      if (!way) { paths.push({ net, from: main, to: q, end: q }); continue; }
+      const head = [];
+      for (let p = gone.get(way[0])[0]; p >= 0; p = gone.get(p)[0]) head.unshift(p);
+      way.forEach((p, i) => { if (i && !gone.has(p)) gone.set(p, [way[i - 1], Math.abs(p - way[i - 1]) === 1 ? 0 : 1]); if (i) onto.set(way[i - 1], p); });
+      paths.push({ net, from: main, to: q, end: q, way: [...head, ...way] });
+    }
+    // More makers of the same part join the line that is already there.
+    for (const m of net.from) if (m !== main) {
+      const way = search([[spot(m, true) * 2, 0]], new Set(gone.keys()));
+      if (!way) { paths.push({ net, from: m, to: net.to[0], end: net.to[0] }); continue; }
+      const seen = new Set(way);
+      for (let p = onto.get(way.at(-1)); p !== undefined && !seen.has(p); p = onto.get(p)) { way.push(p); seen.add(p); }
+      const end = net.to.find(q => spot(q) === way.at(-1));
+      way.forEach((p, i) => { if (i && !gone.has(p)) { gone.set(p, [way[i - 1], Math.abs(p - way[i - 1]) === 1 ? 0 : 1]); onto.set(way[i - 1], p); } });
+      paths.push({ net, from: m, to: end || net.to[0], end, way });
+    }
+    // Turn the steps into straight runs that can be moved sideways later.
+    const link = [new Map(), new Map()], top = (map, p) => { while (map.get(p) !== p) p = map.get(p); return p; };
+    const join = (d, a, b) => { const map = link[d]; for (const p of [a, b]) if (!map.has(p)) map.set(p, p); map.set(top(map, a), top(map, b)); };
+    const isLevel = (a, b) => Math.abs(a - b) === 1;
+    for (const { way } of paths) if (way) { join(0, way[0], way[0]); join(0, way.at(-1), way.at(-1)); way.forEach((p, i) => { if (i) join(isLevel(p, way[i - 1]) ? 0 : 1, way[i - 1], p); }); }
+    const made = [new Map(), new Map()], runAt = (d, p) => {
+      const id = top(link[d], p);
+      if (!made[d].has(id)) { const r = { net, d, at: d ? xs[p % X] : ys[p / X | 0], ends: [], near: new Set() }; made[d].set(id, r); runs.push(r); }
+      return made[d].get(id);
+    };
+    for (const path of paths) if (path.way) {
+      const { way } = path, list = [runAt(0, way[0])];
+      way.forEach((p, i) => { if (i) { const r = runAt(isLevel(p, way[i - 1]) ? 0 : 1, p); if (r !== list.at(-1)) list.push(r); } });
+      if (path.end) { const r = runAt(0, way.at(-1)); if (r !== list.at(-1)) list.push(r); }
+      list[0].fixed = true; list[0].ends.push(path.from.x);
+      if (path.end) { list.at(-1).fixed = true; list.at(-1).ends.push(path.end.x); }
+      list.forEach((r, i) => { if (i) { r.near.add(list[i - 1]); list[i - 1].near.add(r); } });
+      path.runs = list;
+    }
+    for (const d of [0, 1]) for (const p of link[d].keys()) (d ? useV : useH)[p]++;
+    done.push(...paths);
+  }
+
+  // Slide runs apart, so that no two lines lie on top of each other and few cross.
+  const measure = r => { let a = Infinity, b = -Infinity; for (const n of r.near) { if (n.at < a) a = n.at; if (n.at > b) b = n.at; } for (const e of r.ends) { if (e < a) a = e; if (e > b) b = e; } r.a = a; r.b = b; };
+  const moveTo = (r, v) => { r.at = v; for (const n of r.near) measure(n); };
+  const clash = (r, others) => {
+    let bad = 0;
+    for (const o of others) {
+      if (o.net === r.net) continue;
+      if (o.d === r.d) { const gap = Math.abs(o.at - r.at); if (gap < 10 && r.a < o.b + 6 && o.a < r.b + 6) bad += 160 - gap * 8; }
+      else if (o.at > r.a && o.at < r.b && r.at > o.a && r.at < o.b) bad += 18;
+    }
+    return bad;
+  };
+  // How far a run can slide before it meets a box.
+  const limits = r => {
+    let lo = r.at - 90, hi = r.at + 90;
+    for (const q of boxes) {
+      const [q0, q1, p0, p1] = r.d ? [q.y, q.y + q.h, q.x, q.x + q.w] : [q.x, q.x + q.w, q.y, q.y + q.h];
+      if (q1 + 6 < r.a || q0 - 6 > r.b) continue;
+      if (p1 <= r.at) lo = Math.max(lo, p1 + (r.d ? 30 : 9)); else if (p0 >= r.at) hi = Math.min(hi, p0 - (r.d ? 15 : 9));
+    }
+    return [lo, hi];
+  };
+  const loose = runs.filter(r => !r.fixed), around = r => [r, ...r.near];
+  const trouble = (set, others) => set.reduce((t, k) => t + clash(k, others), 0);
+  runs.forEach(measure);
+  const slide = d => loose.forEach(r => {
+    if (r.d !== d) return;
+    const home = r.at, set = around(r), others = runs.filter(o => o.net !== r.net);
+    let best = trouble(set, others), at = home;
+    if (!best) return;
+    const [lo, hi] = limits(r);
+    for (let v = 6; v <= 90; v += 6) for (const w of [home + v, home - v]) if (w >= lo && w <= hi && v * .12 < best) {
+      moveTo(r, w);
+      const bad = v * .12 + trouble(set, others);
+      if (bad < best - 1e-6) { best = bad; at = w; }
+    }
+    moveTo(r, at);
+  });
+  // Two lines in the same gap may cross only because of the lanes they took. Trade lanes where that helps.
+  const trade = () => loose.forEach((r, i) => {
+    for (let k = 0; k < i; k++) {
+      const o = loose[k], x = r.at, y = o.at;
+      if (o.d !== r.d || o.net === r.net || Math.abs(x - y) > 70 || r.a > o.b || o.a > r.b) continue;
+      const set = [...new Set([...around(r), ...around(o)])], before = trouble(set, runs);
+      if (!before) continue;
+      const [a, b] = limits(r), [c, e] = limits(o);
+      if (y < a || y > b || x < c || x > e) continue;
+      moveTo(r, y); moveTo(o, x);
+      if (trouble(set, runs) >= before) { moveTo(r, x); moveTo(o, y); }
+    }
+  });
+  slide(1); slide(0); trade(); slide(1); slide(0); trade(); slide(1);
+  return done.map(({ net, from, to, end, runs: list }) => {
+    if (!list) return { net, from, to, points: null };
+    const pts = [[from.x, from.y]];
+    list.forEach((r, i) => { if (i) { const l = list[i - 1]; pts.push(r.d ? [r.at, l.at] : [l.at, r.at]); } });
+    pts.push(end ? [end.x, end.y] : pts.at(-1));
+    return { net, from, to, points: pts };
+  });
+};
+
+// A line with rounded corners.
+const pathOf = (pts, r = 12) => {
+  const list = pts.filter((p, i) => !i || Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) > .5);
+  return list.map(([x, y], i) => {
+    if (!i) return `M${x} ${y}`;
+    if (i === list.length - 1) return `L${x} ${y}`;
+    const [a, b] = list[i - 1], [c, d] = list[i + 1], one = Math.hypot(x - a, y - b), two = Math.hypot(c - x, d - y), k = Math.min(r, one / 2, two / 2);
+    return `L${x + (a - x) / one * k} ${y + (b - y) / one * k}Q${x} ${y} ${x + (c - x) / two * k} ${y + (d - y) / two * k}`;
+  }).join('');
+};
+
+// The page: draws the plan, handles clicks and typing, and saves.
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const fmt = n => { const v = Math.abs(n) < EPS ? 0 : n; return v.toLocaleString('en-US', { maximumFractionDigits: Math.abs(v) >= 100 ? 1 : 2 }); };
+const plain = n => String(round(n, 2));
+const parse = t => { const v = parseFloat(String(t).replace(/,(?=\d{3}(\D|$))/g, '').replace(',', '.')); return isFinite(v) && v > 0 ? Math.min(v, 1e7) : 0; };
+const uid = () => Math.random().toString(36).slice(2, 9);
+const label = i => esc(ITEMS[i][0]);
+const lower = i => ITEMS[i][0].toLowerCase();
+const PATHS = {
+  plus: 'M12 5v14M5 12h14', minus: 'M5 12h14', x: 'M6 6l12 12M18 6L6 18', swap: 'M4 8h14l-4-4M20 16H6l4 4',
+  undo: 'M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3', redo: 'M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3', dots: 'M5 12h.01M12 12h.01M19 12h.01',
+  find: 'M11 4a7 7 0 1 0 0 14a7 7 0 0 0 0-14M16.5 16.5L21 21', flag: 'M6 21V4h12l-3 4 3 4H6', check: 'M5 13l4 4L19 7', folder: 'M3 7.5V18a1.5 1.5 0 0 0 1.5 1.5h15A1.5 1.5 0 0 0 21 18V9a1.5 1.5 0 0 0-1.5-1.5H12L10 5H4.5A1.5 1.5 0 0 0 3 6.5z', copy: 'M9 9h11v11H9zM5 15H4V4h11v1', bolt: 'M13 3L5 14h6l-1 7 8-11h-6z',
+  bin: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13', box: 'M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8'
+};
+const ic = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${PATHS[n]}"${n === 'dots' ? ' stroke-width="3.4"' : ''}/></svg>`;
+
+const row = (n, out) => ({ id: uid(), n, out });
+const example = () => ({
+  name: 'Iron works', example: true,
+  cards: [
+    { id: uid(), item: 'OreIron', rows: [row(2, 60), row(4, 120)] },
+    { id: uid(), recipe: 'IngotIron', rows: [row(4, 60), row(12, 30)] },
+    { id: uid(), recipe: 'IronRod', rows: [row(4, 15)] }
+  ],
+  goals: [{ id: uid(), item: 'Rotor', rate: 4 }]
+});
+const blank = () => ({ name: 'New factory', cards: [], goals: [] });
+
+let plan, sol, past = [], future = [], alts = true, typing = null, flash = null;
+const stacked = matchMedia('(max-width: 560px)');
+
+// ---------- Drawing ----------
+// Update the page in place, so a field being typed in is never replaced.
+const morph = (a, b) => {
+  if (a.nodeType !== b.nodeType || a.nodeName !== b.nodeName || a.id !== b.id) { a.replaceWith(b); return; }
+  if (a.nodeType === 3) { if (a.data !== b.data) a.data = b.data; return; }
+  for (const { name } of [...a.attributes]) if (!b.hasAttribute(name)) a.removeAttribute(name);
+  for (const { name, value } of [...b.attributes]) if (a.getAttribute(name) !== value) a.setAttribute(name, value);
+  if (a.nodeName === 'INPUT') { if (a !== document.activeElement) a.value = b.getAttribute('value') || ''; return; }
+  const keep = new Map([...a.children].filter(c => c.id).map(c => [c.id, c]));
+  let at = a.firstChild;
+  for (const n of [...b.childNodes]) {
+    const same = n.id && keep.get(n.id);
+    if (same) { if (same !== at) a.insertBefore(same, at); else at = at.nextSibling; morph(same, n); }
+    else if (at && !at.id && !n.id) { const next = at.nextSibling; morph(at, n); at = next; }
+    else a.insertBefore(n, at);
+  }
+  while (at) { const next = at.nextSibling; at.remove(); at = next; }
+};
+const draw = (el, html) => { const t = el.cloneNode(false); t.innerHTML = html; morph(el, t); };
+
+const PRESETS = { OreIron: 1, OreCopper: 1, Stone: 1, Coal: 1, OreGold: 1, RawQuartz: 1, Sulfur: 1, OreBauxite: 1, OreUranium: 1, SAM: 1 };
+const presets = i => PRESETS[i] ? [['Mk.1', 60], ['Mk.2', 120], ['Mk.3', 240]] : i === 'Water' ? [['Water extractor', 120]] : i === 'LiquidOil' ? [['Oil extractor', 120]] : i === 'NitrogenGas' ? [['Resource well extractor', 60]] : [];
+const WELLS = { Water: 'Water Extractor', LiquidOil: 'Oil Extractor', NitrogenGas: 'Resource Well Extractor' };
+const sourceName = i => PRESETS[i] ? 'Miner' : WELLS[i] ? 'Extractor' : 'Supply';
+// Miners are shown by what they dig on a normal node: 60, 120 or 240 a minute.
+const sourcePic = (i, rows = []) => { const top = Math.max(0, ...rows.map(w => w.out)); return machinePic(PRESETS[i] ? `Miner Mk.${top > 120 ? 3 : top > 60 || !top ? 2 : 1}` : WELLS[i], 54); };
+
+const unit = '<small>/min</small>';
+const many = one => one.replace(/y$/, 'ie') + 's';
+const plural = (n, one) => `${fmt(n)} ${esc((n === 1 ? one : many(one)).toLowerCase())}`;
+
+// One line per group of machines: how many, and what each one makes.
+const rowsHtml = (card, r) => {
+  const one = r ? r.building : sourceName(card.item), what = esc(one.toLowerCase());
+  return `<div class="rows">${card.rows.map(w => {
+    const clock = r && clockOf(r, w), over = r && clock > MAX_CLOCK + 1e-6, top = r && r.base * MAX_CLOCK * (w.s ? 2 : 1), can = r && !w.s && SLOOP_SLOTS.includes(r.building);
+    return `<div class="row" id="r-${w.id}"><div class="step"><button data-act="less" data-row="${w.id}" aria-label="${w.n <= 1 ? 'Remove this group' : `One ${what} fewer`}">${ic('minus')}</button><input id="n-${w.id}" data-f="n" data-row="${w.id}" inputmode="decimal" autocomplete="off" aria-label="How many ${many(what)}" value="${plain(w.n)}"><button data-act="more" data-row="${w.id}" aria-label="One ${what} more">${ic('plus')}</button></div><span class="by">×</span><label class="num"><input id="o-${w.id}" data-f="out" data-row="${w.id}" inputmode="decimal" autocomplete="off" aria-label="Output of each per minute" value="${plain(w.out)}">${unit}</label>${r && Math.abs(clock - 1) > .004 ? `<button class="clock${over ? ' over' : ''}" data-act="full" data-row="${w.id}" aria-label="Runs at ${Math.round(clock * 100)}%. Set to 100%" title="Clock speed. Click for 100%">${Math.round(clock * 100)}%</button>` : ''}</div>${
+      over ? `<div class="note" id="w-${w.id}"><b>Max ${fmt(top)}</b>${can ? `<button data-act="sloop" data-row="${w.id}">Use Somersloops: ${fmt(top * 2)}</button>` : ''}</div>` : ''}${
+      w.s ? `<button class="sl" id="s-${w.id}" data-act="sloop" data-row="${w.id}" title="Double output for 4 times the power" aria-label="Take the Somersloops out">Somersloops ×2${ic('x')}</button>` : ''}`;
+  }).join('')}<div class="more">${!r && presets(card.item).length
+    ? presets(card.item).map(([n, v]) => `<button data-act="preset" data-card="${card.id}" data-v="${v}" title="Add a group: ${n} on a normal node">${ic('plus')}${v}</button>`).join('')
+    : `<button data-act="addrow" data-card="${card.id}" aria-label="Add a group" title="Add a group">${ic('plus')}</button>`}</div></div>`;
+};
+
+const needed = (id, amount) => plural(Math.ceil(amount / RECIPE[id].base - 1e-6), RECIPE[id].building);
+const need = m => plural(m.n, RECIPE[m.recipe].building);
+// What the button for a missing part does: speed up what is there, add whole machines, or both.
+const fixText = m => m.n && m.speed ? `${ic('plus')}${need(m)}, all at 100%` : m.n ? `${ic('plus')}${need(m)}` : `${ic('bolt')}Run at 100%`;
+
+// The bar fills with what is used. It says what is left, and how much of the output is in use.
+const gauge = (state, share, text, side = '') => `<div class="gauge ${state}"><i style="width:${Math.max(0, Math.min(100, share * 100))}%"></i><span>${text}</span>${side ? `<em>${side}</em>` : ''}</div>`;
+const percent = share => `${Math.min(99, Math.round(share * 100))}% used`;
+const balanceHtml = item => {
+  const used = sol.used[item] || 0, all = sol.made[item] || 0, left = all - used, goal = left - (sol.free[item] ?? left), free = left - goal;
+  const share = all ? (used + goal) / all : used + goal ? 1 : 0;
+  return left < -EPS ? gauge('bad', 1, `Short ${fmt(-left)}`) : free < -EPS ? gauge('', 1, `Goal needs ${fmt(-free)} more`) : free > EPS ? gauge('good', share, `${fmt(free)} left`, percent(share)) : gauge('', share, all ? '100% used' : 'Nothing yet');
+};
+
+const flowHtml = (ins, outs = [], planned) => `<ul class="ins">${ins.map(([i, v]) => `<li data-in="${i}"${!planned && isShort(sol, i) ? ' class="bad"' : ''}>${picture(i, 28)}<span>${label(i)}</span><b>${fmt(v)}</b></li>`).join('')}${outs.map(([i, v]) => `<li class="extra" data-out="${i}" title="Also makes ${label(i)}">${picture(i, 28)}<span>${label(i)}</span><b>+${fmt(v)}</b></li>`).join('')}</ul>`;
+
+const headHtml = (i, rate, sub, machine, tool = '') => `<div class="head">${picture(i, 60)}<div><h2>${label(i)}</h2><p>${sub}</p></div></div><div class="rate"><b>${fmt(rate)}</b>${unit}<span class="by-machine">${machine}</span>${tool}</div>`;
+const nextBtn = i => `<button class="next" data-act="use" data-item="${i}" aria-label="Make something with ${label(i)}" title="Make something with ${label(i)}">${ic('plus')}</button>`;
+const dots = (act, name, attrs) => `<button class="tool" data-act="${act}" ${attrs} aria-label="Options for ${name}" title="Options">${ic('dots')}</button>`;
+
+// How many more miners or extractors a resource needs, at the output he set last.
+const coverFor = (c, gap) => {
+  if (sourceName(c.item) === 'Supply') return `${ic('plus')}${fmt(gap)}${unit}`;
+  return `${ic('plus')}${plural(Math.ceil(gap / (c.rows.at(-1)?.out || 60) - 1e-6), sourceName(c.item))}`;
+};
+const cardHtml = c => {
+  if (c.item) {
+    const gap = (sol.want[c.item] || 0) - (sol.made[c.item] || 0), n = c.rows.reduce((t, w) => t + w.n, 0);
+    return `<section class="card" id="c-${c.id}">${headHtml(c.item, totalOf(c.rows), sourceName(c.item) === 'Supply' ? 'Brought in' : plural(n, sourceName(c.item)), sourcePic(c.item, c.rows), dots('options', label(c.item), `data-card="${c.id}"`))}${balanceHtml(c.item)}${rowsHtml(c)}${gap > EPS ? `<button class="btn main" data-act="cover" data-card="${c.id}" data-v="${gap}">${coverFor(c, gap)}</button>` : ''}${nextBtn(c.item)}</section>`;
+  }
+  const r = RECIPE[c.recipe], x = sol.runs[c.id], first = plan.cards.find(k => k.recipe === c.recipe) === c, gap = first && sol.missing[c.recipe];
+  return `<section class="card" id="c-${c.id}">${headHtml(r.item, x.outs[0][1], plural(x.machines, r.building) + (r.name !== ITEMS[r.item][0] ? ` <span class="tag">${esc(r.name)}</span>` : ''), machinePic(r.building, 54), dots('options', label(r.item), `data-card="${c.id}"`))}${balanceHtml(r.item)}${rowsHtml(c, r)}${gap ? `<button class="btn main" data-act="build" data-recipe="${c.recipe}">${fixText(gap)}</button>` : ''}${flowHtml(x.ins, x.outs.slice(1))}${nextBtn(r.item)}</section>`;
+};
+
+const autoHtml = i => `<section class="card" id="auto-${i}">${headHtml(i, sol.want[i], 'Needed', sourcePic(i))}<button class="btn" data-act="mine" data-item="${i}">${ic('plus')}${sourceName(i) === 'Supply' ? 'Bring in' : `${sourceName(i)}s`}</button>${nextBtn(i)}</section>`;
+
+// A missing step, shown as it will be once built.
+const ghostHtml = g => {
+  const r = RECIPE[g.recipe], ways = ALL.filter(q => q.outs.some(o => o[0] === g.item)).length, per = makes(r, g.item), all = g.n * per;
+  return `<section class="card ghost" id="ghost-${g.recipe}">${headHtml(g.item, all, 'Missing', machinePic(r.building, 54))}${g.spare > EPS ? gauge('', (all - g.spare) / all, `${fmt(g.spare)} left`, percent((all - g.spare) / all)) : ''}<div class="two"><button class="btn main" data-act="build" data-recipe="${g.recipe}">${fixText(g)}</button>${ways > 1 ? `<button class="btn" data-act="ways" data-item="${g.item}" data-recipe="${g.recipe}" data-v="${g.need}" aria-label="Pick another recipe" title="Pick another recipe">${ic('swap')}</button>` : ''}</div>${flowHtml(r.ins.map(([i, v]) => [i, v * g.n]), [], true)}</section>`;
+};
+
+const goalGot = g => Math.max(0, Math.min((sol.made[g.item] || 0) - (sol.used[g.item] || 0), g.rate));
+const goalState = g => {
+  const got = goalGot(g), short = [...shortBehind(plan, sol, g.item)];
+  return { got, short, done: got >= g.rate - EPS && !short.length };
+};
+// What one machine at 100% adds to a goal.
+const goalStep = g => { const c = plan.cards.find(k => k.recipe && makes(RECIPE[k.recipe], g.item)), r = c ? RECIPE[c.recipe] : DEFAULT[g.item]; return [makes(r, g.item), r.building.toLowerCase()]; };
+const goalHtml = g => {
+  const { got, short, done } = goalState(g), full = got >= g.rate - EPS, [, one] = goalStep(g);
+  return `<section class="card goal${done ? ' done' : ''}" id="g-${g.id}"><button class="tool" data-act="delgoal" data-goal="${g.id}" aria-label="Remove the ${label(g.item)} goal" title="Remove goal">${ic('x')}</button><span class="shown" data-in="${g.item}">${picture(g.item, 76)}</span><h2>${label(g.item)}</h2><div class="step"><button data-act="goalless" data-goal="${g.id}" aria-label="One ${esc(one)} less" title="One ${esc(one)} less">${ic('minus')}</button><label><input id="rate-${g.id}" data-f="rate" data-goal="${g.id}" inputmode="decimal" autocomplete="off" aria-label="${label(g.item)} wanted per minute" value="${plain(g.rate)}">${unit}</label><button data-act="goalmore" data-goal="${g.id}" aria-label="One ${esc(one)} more" title="One ${esc(one)} more">${ic('plus')}</button></div>${
+    done ? gauge('good', 1, `${ic('check')}Goal met`) : full ? gauge('bad', 1, short.length > 1 ? `Short of ${short.length} parts` : `Short of ${label(short[0])}`) : gauge('', g.rate ? got / g.rate : 0, `${fmt(got)} of ${fmt(g.rate)}`)}</section>`;
+};
+// What stands between the board and the goals, in building order.
+const missingList = () => net.nodes.filter(n => sol.missing[n.ghost?.recipe || n.card?.recipe]).map(n => sol.missing[n.ghost?.recipe || n.card.recipe]).filter((m, i, all) => all.indexOf(m) === i);
+
+const STARTERS = ['OreIron', 'OreCopper', 'Stone', 'Coal', 'OreGold', 'RawQuartz', 'LiquidOil', 'Water'].filter(i => ITEMS[i]);
+const emptyHtml = () => `<div class="empty"><h2>Start with a resource</h2><div class="tiles">${STARTERS.map(i => `<button data-act="mine" data-item="${i}">${picture(i, 72)}${label(i)}</button>`).join('')}</div><button class="lnk" data-act="example">Load the example</button></div>`;
+
+let net = { nodes: [], links: [] }, bare = true;
+const render = () => {
+  sol = solve(plan);
+  net = graph(plan, sol);
+  bare = !plan.cards.length && !plan.goals.length;
+  if (document.activeElement !== $('#name')) $('#name').value = plan.name;
+  $('#undo').disabled = !past.length; $('#redo').disabled = !future.length; $('#wipe').disabled = bare;
+  const sum = bare ? '' : `<button data-act="buildings" title="What to build"><b>${fmt(sol.machines)}</b> machine${sol.machines === 1 ? '' : 's'}</button><span title="At the clock speeds shown, without miners"><b>${fmt(Math.round(sol.mw))}</b> MW</span>${plan.goals.map(g => { const st = goalState(g); return `<button class="chip" data-act="see" data-goal="${g.id}" aria-label="Go to the ${label(g.item)} goal" title="${label(g.item)}">${picture(g.item, 30)}<b>${st.done ? ic('check') : st.got >= g.rate - EPS ? 'Short' : `${fmt(st.got)} of ${fmt(g.rate)}`}</b></button>`; }).join('')}`;
+  draw($('#sum'), sum);
+  draw($('#sum2'), sum);
+  const todo = missingList();
+  draw($('#todo'), todo.length ? `<button data-act="missing"><b>${todo.length}</b> missing</button><button class="btn main" data-act="all">${ic('plus')}Add all</button>` : '');
+  draw($('#flow'), bare ? emptyHtml() : `<svg id="wires" aria-hidden="true"></svg>${net.nodes.map(n => n.kind === 'auto' ? autoHtml(n.item) : n.kind === 'ghost' ? ghostHtml(n.ghost) : n.kind === 'goal' ? goalHtml(n.goal) : cardHtml(n.card)).join('')}`);
+  setOut();
+};
+
+// ---------- Changing the plan ----------
+const copy = p => JSON.parse(JSON.stringify(p));
+const remember = () => { past.push(copy(plan)); if (past.length > 100) past.shift(); future = []; };
+const change = fn => { remember(); typing = null; fn(); delete plan.example; render(); save(); };
+const findRow = id => { for (const c of plan.cards) for (const w of c.rows) if (w.id === id) return [w, c]; return []; };
+// A box that takes over from another one keeps its place on the board.
+const takeOver = (was, now) => {
+  const a = was.replace(/^[cg]-/, ''), b = now.replace(/^[cg]-/, '');
+  if (spots[was]) spots[now] = spots[was];
+  if (plan.at?.[a]) { plan.at[b] = plan.at[a]; delete plan.at[a]; }
+  if (hold === was) hold = now;
+};
+const addMachines = (id, amount, was = id) => {
+  let c = plan.cards.find(k => k.recipe === id);
+  if (!c) { plan.cards.push(c = { id: uid(), recipe: id, rows: [] }); takeOver('ghost-' + was, 'c-' + c.id); }
+  fill(c, amount, uid);
+  flash = 'c-' + c.id;
+};
+// Adding machines by hand: enough for the goal if one needs them, otherwise one machine.
+const addRecipe = id => change(() => addMachines(id, sol.missing[id]?.amount || RECIPE[id].base));
+const addSource = i => change(() => {
+  const amount = sol.want[i] || 0, each = presets(i)[1]?.[1] || presets(i)[0]?.[1] || 60;
+  const c = { id: uid(), item: i, rows: [row(Math.max(1, Math.ceil(amount / each - 1e-6)), each)] };
+  plan.cards.unshift(c);
+  takeOver('auto-' + i, 'c-' + c.id);
+  flash = 'c-' + c.id;
+});
+
+const ACT = {
+  more: d => change(() => { findRow(d.row)[0].n++; }),
+  less: d => {
+    const [w, c] = findRow(d.row);
+    if (w.n > 1) { change(() => { w.n--; }); return; }
+    change(() => { c.rows = c.rows.filter(k => k !== w); });
+    toast('Removed the group', true);
+  },
+  sloop: d => change(() => { const w = findRow(d.row)[0]; w.s = w.s ? 0 : 1; }),
+  addrow: d => {
+    const c = plan.cards.find(k => k.id === d.card), w = row(1, c.recipe ? RECIPE[c.recipe].base : c.rows.at(-1)?.out || 60);
+    change(() => c.rows.push(w));
+    const el = $('#n-' + w.id); el.focus(); el.select();
+  },
+  preset: d => change(() => plan.cards.find(k => k.id === d.card).rows.push(row(1, +d.v))),
+  cover: d => change(() => {
+    const c = plan.cards.find(k => k.id === d.card), w = c.rows.at(-1);
+    if (!w) c.rows.push(row(Math.ceil(+d.v / 60 - 1e-6), 60));
+    else if (sourceName(c.item) === 'Supply') w.out = Math.ceil((w.out + +d.v / w.n) * 100 - 1e-6) / 100;
+    else { w.out ||= 60; w.n += Math.ceil(+d.v / w.out - 1e-6); }
+  }),
+  full: d => change(() => { const [w, c] = findRow(d.row); w.out = fullOut(RECIPE[c.recipe], w); c.rows = tidyRows(c.rows); }),
+  speed: d => change(() => speedUp(plan.cards.find(k => k.id === d.card))),
+  goalmore: d => change(() => { const g = plan.goals.find(k => k.id === d.goal), [step] = goalStep(g); g.rate = round((Math.floor(g.rate / step + 1e-6) + 1) * step); }),
+  goalless: d => change(() => { const g = plan.goals.find(k => k.id === d.goal), [step] = goalStep(g); g.rate = round(Math.max(1, Math.ceil(g.rate / step - 1e-6) - 1) * step); }),
+  spare: d => change(() => { const c = plan.cards.find(k => k.id === d.card), r = RECIPE[c.recipe]; const n = Math.floor(enoughFor(sol, r) + 1e-6); c.rows = tidyRows([...c.rows, row(n, r.base)]); }),
+  del: d => {
+    const c = plan.cards.find(k => k.id === d.card);
+    change(() => { plan.cards = plan.cards.filter(k => k !== c); });
+    toast(`Removed ${ITEMS[c.item || RECIPE[c.recipe].item][0]}`, true);
+  },
+  delgoal: d => {
+    const g = plan.goals.find(k => k.id === d.goal);
+    change(() => { plan.goals = plan.goals.filter(k => k !== g); });
+    toast(`Removed the ${ITEMS[g.item][0]} goal`, true);
+  },
+  build: d => change(() => addMachines(d.recipe, sol.missing[d.recipe].amount)),
+  all: () => change(() => { Object.values(sol.missing).forEach(m => addMachines(m.recipe, m.amount)); flash = null; }),
+  missing: (d, el) => openMenu(missingList().map(m => `<button data-act="build" data-recipe="${m.recipe}">${picture(m.item, 34)}<span>${label(m.item)}</span><b>${m.n ? need(m) : 'Run at 100%'}</b>${machinePic(RECIPE[m.recipe].building, 36)}</button>`).join(''), el),
+  mine: d => addSource(d.item),
+  use: (d, el) => openPicker({ kind: 'use', item: d.item }, el),
+  ways: (d, el) => openPicker({ kind: 'ways', item: d.item, amount: +d.v, was: d.recipe }, el),
+  swap: (d, el) => openPicker({ kind: 'swap', card: d.card, item: RECIPE[plan.cards.find(k => k.id === d.card).recipe].item }, el),
+  add: (d, el) => openPicker({ kind: 'use' }, el),
+  bring: (d, el) => openPicker({ kind: 'bring' }, el),
+  goal: (d, el) => openPicker({ kind: 'goal' }, el),
+  undo: () => { if (past.length) { future.push(copy(plan)); plan = past.pop(); typing = null; render(); save(); } },
+  redo: () => { if (future.length) { past.push(copy(plan)); plan = future.pop(); typing = null; render(); save(); } },
+  see: d => { flash = 'g-' + d.goal; render(); },
+  zoomin: () => zoomTo(1.25), zoomout: () => zoomTo(.8), fit: () => fit(true),
+  tidy: () => { change(() => { delete plan.at; }); fit(true); toast('Tidied up', true); },
+  menu: (d, el) => openMenu(`${stacked.matches && !bare ? `<button class="bad" data-act="wipe">${ic('bin')}Clear all</button>` : ''}<button data-act="example">${ic('box')}Add the example</button><p>Drag the board to move around. Scroll to zoom. Drag a box to move it.</p><p>Recipes from game version 1.0. Icons are Satisfactory art by Coffee Stain Studios, from the Satisfactory wikis.</p>`, el),
+  buildings: (d, el) => openMenu(`<h2>What to build</h2>${Object.entries(sol.buildings).filter(b => b[1]).sort((a, b) => b[1] - a[1]).map(([b, n]) => `<div>${machinePic(b, 48)}<span>${esc(b)}</span><b>${fmt(n)}</b></div>`).join('') || '<p>No machines yet.</p>'}`, el),
+  options: (d, el) => {
+    const c = plan.cards.find(k => k.id === d.card), r = RECIPE[c.recipe], n = r ? Math.floor(enoughFor(sol, r) + 1e-6) : 0;
+    openMenu(`${r && c.rows.some(w => isSlow(r, w)) ? `<button data-act="speed" data-card="${c.id}">${ic('bolt')}Run all at 100%</button>` : ''}${r ? `<button data-act="swap" data-card="${c.id}">${ic('swap')}Change recipe</button>` : ''}${n >= 1 && isFinite(n) ? `<button data-act="spare" data-card="${c.id}">${ic('plus')}Use what’s left: ${needed(r.id, n * r.base)}</button>` : ''}<button class="bad" data-act="del" data-card="${c.id}">${ic('bin')}Remove</button>`, el);
+  },
+  example: () => { addProject(example()); toast('Added the example as a project'); },
+  wipe: () => { $('#sure-title').textContent = `Clear ${plan.name.trim() || 'this project'}?`; $('#sure').showModal(); },
+  clear: () => { $('#sure').close(); change(() => { plan = { ...blank(), name: plan.name }; }); toast('Cleared', true); },
+  projects: () => { listProjects(); $('#projects').showModal(); },
+  open: d => { $('#projects').close(); openProject(d.id); },
+  fresh: () => {
+    $('#projects').close();
+    addProject(blank());
+    if (matchMedia('(pointer: fine)').matches) { $('#name').focus(); $('#name').select(); }
+  },
+  pmenu: (d, el) => openMenu(`<button data-act="twin" data-id="${d.id}">${ic('copy')}Duplicate</button><button class="bad" data-act="drop" data-id="${d.id}">${ic('bin')}Delete</button>`, el),
+  twin: d => { const p = copy(shelf.list[d.id].plan); p.name = `${p.name} copy`.slice(0, 80); addProject(p); $('#projects').close(); },
+  drop: d => dropProject(d.id),
+  close: (d, el) => el.closest('dialog').close()
+};
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'), box = e.target.closest('.card');
+  // The box being worked on stays where it is on the screen when the others move.
+  if (box) hold = box.id; else if (!e.target.closest('dialog')) hold = null;
+  if (b) {
+    // A menu item acts from where its menu was opened.
+    const from = b.closest('#menu') ? menuFrom : b;
+    if (from !== b) $('#menu').close();
+    ACT[b.dataset.act](b.dataset, from);
+  }
+  else if (e.target.nodeName === 'DIALOG') e.target.close();
+});
+document.addEventListener('input', e => {
+  const t = e.target, f = t.dataset.f;
+  if (!f) return;
+  if (typing !== t.id) { remember(); typing = t.id; }
+  if (f === 'name') plan.name = t.value.slice(0, 80);
+  else if (f === 'rate') plan.goals.find(g => g.id === t.dataset.goal).rate = parse(t.value);
+  else findRow(t.dataset.row)[0][f] = parse(t.value);
+  delete plan.example;
+  hold = t.closest('.card')?.id || null;
+  render(); save();
+});
+// If the picture sheet will not load, use the drawn pictures instead.
+const sheet = new Image();
+sheet.onerror = () => { PHOTOS = []; render(); if ($('#pick').open) list(); };
+sheet.src = 'icons.webp';
+const sheet2 = new Image();
+sheet2.onerror = () => { MACHINES = []; render(); };
+sheet2.src = 'machines.webp';
+document.addEventListener('focusin', e => { if (e.target.matches('.num input, .step input')) e.target.select(); });
+document.addEventListener('focusout', e => { if (e.target.dataset?.f) { typing = null; setTimeout(render); } });
+document.addEventListener('keydown', e => {
+  const t = e.target, f = t.dataset?.f;
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && /^[zy]$/i.test(e.key) && t.id !== 'q') { e.preventDefault(); t.blur?.(); ACT[/y/i.test(e.key) || e.shiftKey ? 'redo' : 'undo'](); }
+  else if (f && e.key === 'Enter') t.blur();
+  else if (f && f !== 'name' && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+    e.preventDefault();
+    t.value = plain(Math.max(0, parse(t.value) + (e.key === 'ArrowUp' ? 1 : -1)));
+    t.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+});
+
+// ---------- The picture picker ----------
+let pick = null;
+const place = (dlg, el) => {
+  const b = el.getBoundingClientRect(), w = dlg.offsetWidth, h = dlg.offsetHeight;
+  dlg.style.left = Math.max(12, Math.min(b.left, innerWidth - w - 12)) + 'px';
+  dlg.style.top = Math.max(12, Math.min(b.bottom + 6, innerHeight - h - 12)) + 'px';
+};
+let menuFrom = null;
+const openMenu = (html, el) => {
+  menuFrom = el;
+  $('#menu').innerHTML = html;
+  $('#menu').showModal();
+  place($('#menu'), el);
+};
+const openPicker = (what, el) => {
+  pick = what;
+  const { kind, item } = what, name = item && ITEMS[item][0];
+  const title = { use: item ? `Make with ${lower(item)}` : 'Add machines', ways: name, swap: name, goal: 'Set a goal', bring: 'Add a resource' }[kind];
+  draw($('#ptitle'), `${item ? picture(item, 44) : ''}<div><h2>${esc(title)}</h2></div><button class="tool" data-act="close" aria-label="Close">${ic('x')}</button>`);
+  $('#altbox').hidden = kind === 'bring';
+  $('#alts').checked = alts;
+  $('#q').value = '';
+  $('#q').placeholder = 'Search';
+  list();
+  $('#pick').showModal();
+  $('#list').scrollTop = 0;
+  place($('#pick'), el);
+  if (matchMedia('(pointer: fine)').matches) $('#q').focus(); else $('#ptitle button').focus();
+};
+const recipeOpt = (r, have) => {
+  const on = plan.cards.some(c => c.recipe === r.id), lack = r.ins.filter(i => !have.has(i[0]));
+  return `<button class="opt" data-recipe="${r.id}"><span class="shot">${picture(r.item, 56)}</span><span class="what"><strong>${esc(r.name)}</strong>${lack.length ? `<em class="bad">Needs ${lack.map(i => label(i[0])).join(', ')}</em>` : ''}<span class="mk">${r.ins.map(([i, v]) => `<span title="${label(i)}">${picture(i, 26)}<span class="sr">${label(i)}</span>${fmt(v)}</span>`).join('')}</span></span><span class="end"><b>${fmt(r.base)}${unit}</b>${sol.missing[r.id] ? '<span class="tag goalt">For goal</span>' : on ? '<span class="tag plain">Added</span>' : r.alt ? '<span class="tag">Alternate</span>' : ''}</span><span class="maker">${machinePic(r.building, 48)}<em>${esc(r.building)}</em></span></button>`;
+};
+const itemOpt = (i, note) => `<button class="opt" data-pick="${i}"><span class="shot">${picture(i, 56)}</span><span class="what"><strong>${label(i)}</strong></span>${note ? `<span class="end"><em>${esc(note)}</em></span>` : ''}</button>`;
+const group = (title, html) => html ? `${title ? `<h3>${title}</h3>` : ''}${html}` : '';
+const list = () => {
+  const q = $('#q').value.trim().toLowerCase(), have = haveSet(plan, sol), { kind, item } = pick;
+  const hitItem = i => lower(i).includes(q), hit = r => r.name.toLowerCase().includes(q) || hitItem(r.item);
+  const byName = (a, b) => ITEMS[a][0].localeCompare(ITEMS[b][0]);
+  let html = '';
+  if (kind === 'use') {
+    const order = (a, b) => !!sol.missing[b.id] - !!sol.missing[a.id] || a.alt - b.alt || a.name.localeCompare(b.name);
+    const pool = ALL.filter(r => r.ins.length && (alts || !r.alt) && (!item || r.ins.some(i => i[0] === item)) && hit(r)).sort(order);
+    const lacks = r => r.ins.filter(i => !have.has(i[0])).length;
+    const now = pool.filter(r => !lacks(r)), near = pool.filter(r => lacks(r) === 1 && (item || r.ins.length > 1));
+    html = group(near.length && (pick.more || (q && !now.length)) ? 'Ready to make' : '', now.map(r => recipeOpt(r, have)).join('')) || `<p>${have.size ? 'Nothing yet from what’s on the board.' : 'Add a resource first.'}</p>`;
+    if (near.length) html += pick.more || (q && !now.length) ? group('Needs one more part', near.slice(0, 60).map(r => recipeOpt(r, have)).join('')) : `<button class="btn" id="more">${near.length} more need another part</button>`;
+  } else if (kind === 'ways' || kind === 'swap') {
+    const now = plan.cards.find(c => c.id === pick.card)?.recipe;
+    const ways = ALL.filter(r => (kind === 'swap' ? r.item === item : r.outs.some(o => o[0] === item)) && (alts || !r.alt || r.id === now) && hit(r)).sort((a, b) => (b.id === now) - (a.id === now) || (b === DEFAULT[item]) - (a === DEFAULT[item]) || a.alt - b.alt || a.name.localeCompare(b.name));
+    html = ways.map(r => recipeOpt(r, have)).join('') || '<p>No recipe matches.</p>';
+  } else if (kind === 'goal') {
+    const steps = reachable(have, alts), all = Object.keys(ITEMS).filter(i => !isRaw[i] && hitItem(i));
+    const can = all.filter(i => steps[i] > 0).sort((a, b) => steps[b] - steps[a] || byName(a, b)), rest = all.filter(i => steps[i] === undefined).sort(byName);
+    html = group('From what you have', can.map(i => itemOpt(i, steps[i] === 1 ? '1 step' : `${steps[i]} steps`)).join('')) + group(can.length ? 'Needs more resources' : '', rest.map(i => itemOpt(i)).join('')) || '<p>No part matches.</p>';
+  } else {
+    const all = Object.keys(ITEMS).filter(hitItem).sort(byName);
+    html = group('Resources', all.filter(i => isRaw[i]).map(i => itemOpt(i)).join('')) + group('Parts made elsewhere', all.filter(i => !isRaw[i]).map(i => itemOpt(i)).join('')) || '<p>No part matches.</p>';
+  }
+  $('#list').innerHTML = html;
+};
+const choose = b => {
+  const { kind } = pick, d = b.dataset;
+  $('#pick').close();
+  if (kind === 'use') addRecipe(d.recipe);
+  else if (kind === 'ways') change(() => {
+    const r = RECIPE[d.recipe], per = r.outs.find(o => o[0] === pick.item)[1];
+    addMachines(r.id, pick.amount / per * r.base, pick.was);
+  });
+  else if (kind === 'swap') change(() => { const c = plan.cards.find(k => k.id === pick.card); c.recipe = d.recipe; flash = 'c-' + c.id; });
+  else if (kind === 'goal') change(() => {
+    let g = plan.goals.find(k => k.item === d.pick);
+    if (!g) plan.goals.push(g = { id: uid(), item: d.pick, rate: DEFAULT[d.pick].outs.find(o => o[0] === d.pick)[1] });
+    flash = 'g-' + g.id;
+  });
+  else { const c = plan.cards.find(k => k.item === d.pick); if (c) { flash = 'c-' + c.id; render(); } else addSource(d.pick); }
+};
+$('#list').addEventListener('click', e => {
+  if (e.target.closest('#more')) { pick.more = true; list(); return; }
+  const b = e.target.closest('.opt'); if (b) choose(b);
+});
+$('#q').addEventListener('input', () => { list(); $('#list').scrollTop = 0; });
+$('#find').addEventListener('submit', e => { e.preventDefault(); const b = $('#list .opt'); if (b) choose(b); });
+$('#alts').addEventListener('change', e => { alts = e.target.checked; try { localStorage.setItem('planner-alts', alts ? '1' : '0'); } catch {} list(); });
+
+let timer, takeBack = null;
+const toast = (text, undo) => {
+  const t = $('#toast');
+  takeBack = typeof undo === 'function' ? undo : ACT.undo;
+  // An open list covers the page, so the message goes inside it to stay in reach.
+  ($('#projects').open ? $('#projects') : document.body).append(t);
+  t.firstElementChild.textContent = text; t.lastElementChild.hidden = !undo; t.hidden = false;
+  const hide = () => { clearTimeout(timer); timer = setTimeout(() => t.matches(':hover, :focus-within') || document.hidden ? hide() : t.hidden = true, 5000); };
+  hide();
+};
+$('#projects').addEventListener('close', () => document.body.append($('#toast')));
+$('#toast button').addEventListener('click', () => { $('#toast').hidden = true; takeBack?.(); });
+
+
+// The board: places the boxes, draws the lines, and handles moving, zooming and dragging.
+const board = $('#board'), flow = $('#flow');
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const FAR = .6;
+const domId = n => ({ card: 'c-', source: 'c-', goal: 'g-' }[n.kind] || '') + n.key;
+// spots: where each box was drawn last, by its id on the page.
+let spots = {}, hold = null, view = { x: 0, y: 0, k: 1 }, fresh = true, drag = null;
+const canvas = () => !stacked.matches && !bare;
+
+const measure = n => {
+  const el = n.el;
+  n.w = el.offsetWidth; n.h = el.offsetHeight; n.inY = {}; n.outY = {};
+  const middle = e => e.offsetTop + e.offsetHeight / 2;
+  el.querySelectorAll('[data-in]').forEach(e => { n.inY[e.dataset.in] = middle(e); });
+  n.outs.forEach(i => { const e = el.querySelector(`[data-out="${i}"]`); n.outY[i] = e ? middle(e) : 44; });
+};
+const putDown = n => { n.el.style.left = n.x + 'px'; n.el.style.top = n.y + 'px'; };
+
+const setOut = () => {
+  board.classList.toggle('free', canvas());
+  $('#zoom').hidden = !canvas();
+  $('#tidy').hidden = !plan.at;
+  if (!canvas()) {
+    board.classList.remove('far'); flow.style.transform = '';
+    if (flash) { const el = document.getElementById(flash); if (el) { blink(el); el.scrollIntoView({ block: 'center', behavior: calm.matches ? 'auto' : 'smooth' }); } }
+    flash = null; fresh = true;
+    return;
+  }
+  const { nodes, links } = net;
+  board.classList.remove('far');
+  nodes.forEach(n => { n.el = document.getElementById(domId(n)); });
+  nodes.forEach(measure);
+  if (plan.at) {
+    const known = nodes.filter(n => plan.at[n.key]);
+    known.forEach(n => { [n.x, n.y] = plan.at[n.key]; });
+    spread(known);
+    nodes.forEach(n => { if (!known.includes(n)) { findPlace(n, known, links); known.push(n); plan.at[n.key] = [Math.round(n.x), Math.round(n.y)]; } });
+  } else arrange(nodes, links);
+  const old = hold && spots[hold], same = old && nodes.find(n => domId(n) === hold);
+  if (same) { view.x += (old[0] - same.x) * view.k; view.y += (old[1] - same.y) * view.k; }
+  spots = {};
+  nodes.forEach(n => { spots[domId(n)] = [n.x, n.y]; n.el.style.setProperty('--h', n.h + 'px'); putDown(n); });
+  if (fresh) { fresh = false; open(); } else look();
+  wires();
+  if (flash) { const n = nodes.find(m => domId(m) === flash); if (n) { blink(n.el); show(n); } flash = null; }
+};
+const blink = el => { el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); };
+
+// ---------- Lines ----------
+const LANES = 9;
+let laneOf = {}, routed = { key: '', lines: [] }, lit = null;
+// A part keeps its colour while the page is open. New parts take the colour used least.
+const colours = items => {
+  const count = Array(LANES).fill(0);
+  items.forEach(i => { if (i in laneOf) count[laneOf[i]]++; });
+  items.forEach(i => { if (!(i in laneOf)) { const k = count.indexOf(Math.min(...count)); laneOf[i] = k; count[k]++; } });
+};
+const wires = () => {
+  const svg = $('#wires'), nets = {};
+  if (!svg) return;
+  for (const { from, to, item } of net.links) { const t = nets[item] ||= { item, a: new Set(), b: new Set() }; t.a.add(from); t.b.add(to); }
+  const list = Object.values(nets).map(t => ({
+    item: t.item,
+    from: [...t.a].map(n => ({ x: n.x + n.w, y: n.y + n.outY[t.item], n: domId(n), planned: n.kind === 'ghost' })),
+    to: [...t.b].map(n => ({ x: n.x, y: n.y + n.inY[t.item], n: domId(n), planned: n.kind === 'ghost' }))
+  }));
+  // A box held above another one hides it, so its lines may pass there until it is put down.
+  const held = drag?.on && drag.node, solid = net.nodes.filter(n => !held || n === held || !hits(n, held));
+  const key = JSON.stringify([solid.map(n => [n.x, n.y, n.w, n.h]), list]);
+  if (key !== routed.key) routed = { key, lines: route(solid, list) };
+  colours(list.map(t => t.item));
+  svg.innerHTML = list.map(({ item }) => {
+    const lines = routed.lines.filter(l => l.net.item === item).map(l => {
+      const { from: a, to: b } = l, m = Math.max(60, Math.abs(b.x - a.x) / 2);
+      return { ...l, d: l.points ? pathOf(l.points) : `M${a.x} ${a.y}C${a.x + m} ${a.y} ${b.x - m} ${b.y} ${b.x} ${b.y}` };
+    });
+    const tips = [...new Map(lines.map(l => [l.to.n, l])).values()];
+    return `<g data-item="${item}" class="${isShort(sol, item) ? 'short' : ''}" style="--c:var(--l${laneOf[item]})"><title>${label(item)}</title>${lines.map(l => `<path class="under" d="${l.d}"/>`).join('')}${
+      lines.map(l => `<path class="line${l.from.planned || l.to.planned ? ' plan' : ''}" data-a="${l.from.n}" data-b="${l.to.n}" d="${l.d}"/>`).join('')}${
+      tips.map(({ from, to }) => `<path class="tip" data-a="${from.n}" data-b="${to.n}" d="M${to.x + 1} ${to.y}l-11 -7v14z"/>`).join('')}${lines.map(l => `<path class="grab" d="${l.d}"/>`).join('')}</g>`;
+  }).join('');
+  light();
+};
+// Pointing at a box or a line keeps its lines bright and fades the rest.
+const light = () => {
+  const svg = $('#wires');
+  if (!svg) return;
+  let any = false;
+  svg.querySelectorAll('.line, .tip').forEach(p => {
+    const on = !!lit && (lit.item ? p.parentNode.dataset.item === lit.item : p.dataset.a === lit.box || p.dataset.b === lit.box);
+    p.classList.toggle('on', on); any ||= on;
+  });
+  svg.classList.toggle('lit', any);
+};
+const setLit = e => {
+  const box = e?.target.closest?.('.card')?.id, item = e?.target.closest?.('#wires g')?.dataset.item, next = box ? { box } : item ? { item } : null;
+  if (JSON.stringify(next) !== JSON.stringify(lit)) { lit = next; light(); }
+};
+board.addEventListener('pointerover', e => { if (e.pointerType === 'mouse' && !drag) setLit(e); });
+board.addEventListener('pointerleave', () => { if (!drag) setLit(null); });
+
+// ---------- Looking around ----------
+let gliding = 0;
+const look = () => {
+  const { x, y, k } = view;
+  flow.style.transform = `translate(${x}px,${y}px) scale(${k})`;
+  board.style.backgroundPosition = `${x}px ${y}px`;
+  board.style.backgroundSize = `${96 * k}px ${96 * k}px`;
+  board.classList.toggle('far', k < FAR);
+};
+const stay = () => { cancelAnimationFrame(gliding); };
+const glide = to => {
+  stay();
+  const from = { ...view }, begin = performance.now(), time = calm.matches || document.hidden ? 0 : 240;
+  const step = now => {
+    const t = time ? Math.min(1, Math.max(0, now - begin) / time) : 1, e = 1 - (1 - t) ** 3;
+    view = { x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e, k: from.k + (to.k - from.k) * e };
+    look();
+    if (t < 1) gliding = requestAnimationFrame(step);
+  };
+  step(begin);
+};
+const clampK = k => Math.max(.12, Math.min(1.6, k));
+// Zoom while the point under the pointer stays where it is.
+const zoomAt = (px, py, k) => { const f = k / view.k; return { x: px - (px - view.x) * f, y: py - (py - view.y) * f, k }; };
+const zoomTo = f => glide(zoomAt(board.clientWidth / 2, board.clientHeight / 2, clampK(view.k * f)));
+// The part of the board that the floating buttons leave free.
+const room = () => ({ l: 32, t: 28, r: board.clientWidth - 76, b: board.clientHeight - 128 });
+const extent = () => {
+  const list = net.nodes;
+  return { x: Math.min(...list.map(n => n.x)), y: Math.min(...list.map(n => n.y)), r: Math.max(...list.map(n => n.x + n.w)), b: Math.max(...list.map(n => n.y + n.h)) };
+};
+const fitted = least => {
+  const e = extent(), q = room(), w = e.r - e.x, h = e.b - e.y, k = Math.max(least, Math.min(1, (q.r - q.l) / w, (q.b - q.t) / h));
+  const put = (size, a, b, low) => size * k <= b - a + 1 ? a + (b - a - size * k) / 2 - low * k : a - low * k;
+  return { k, x: put(w, q.l, q.r, e.x), y: put(h, q.t, q.b, e.y) };
+};
+const fit = smooth => { if (!canvas()) return; const to = fitted(.12); if (smooth) glide(to); else { stay(); view = to; look(); } };
+// A project opens at a size that can be read. If it is wider than that, it starts at the resources.
+let opened = '';
+const open = () => { stay(); view = fitted(.8); look(); opened = JSON.stringify(view); };
+const untouched = () => JSON.stringify(view) === opened;
+// Bring a box into sight with as little movement as possible.
+const show = n => {
+  const q = room(), { x, y, k } = view, l = n.x * k + x, t = n.y * k + y, r = l + (n.w + 20) * k, b = t + n.h * k;
+  const dx = l < q.l || r - l > q.r - q.l ? q.l - l : r > q.r ? q.r - r : 0, dy = t < q.t || b - t > q.b - q.t ? q.t - t : b > q.b ? q.b - b : 0;
+  if (dx || dy) glide({ x: x + dx, y: y + dy, k });
+};
+const nodeOf = el => el && net.nodes.find(n => n.el === el);
+
+let wheelAt = 0, wheelMoves = false;
+board.addEventListener('wheel', e => {
+  if (!canvas()) return;
+  e.preventDefault(); stay();
+  const size = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 600 : 1, dx = e.deltaX * size, dy = e.deltaY * size;
+  // A touchpad sends many small steps and moves the board. A mouse wheel sends big ones and zooms.
+  if (e.timeStamp - wheelAt > 250) wheelMoves = e.deltaMode === 0 && (dx !== 0 || Math.abs(dy) < 40);
+  wheelAt = e.timeStamp;
+  if (e.ctrlKey || e.metaKey) { const b = board.getBoundingClientRect(); view = zoomAt(e.clientX - b.left, e.clientY - b.top, clampK(view.k * Math.exp(-dy * (Math.abs(dy) < 40 ? .01 : .0018)))); }
+  else if (e.shiftKey) view.x -= dx || dy;
+  else if (wheelMoves) { view.x -= dx; view.y -= dy; }
+  else { const b = board.getBoundingClientRect(); view = zoomAt(e.clientX - b.left, e.clientY - b.top, clampK(view.k * Math.exp(-dy * .0018))); }
+  look();
+}, { passive: false });
+
+// ---------- Dragging ----------
+const fingers = new Map();
+const pinchOf = () => { const [a, b] = [...fingers.values()], o = board.getBoundingClientRect(); return { x: (a[0] + b[0]) / 2 - o.left, y: (a[1] + b[1]) / 2 - o.top, d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1 }; };
+let pinch = null, redraw = 0;
+const saveSpots = () => { plan.at = { ...plan.at, ...Object.fromEntries(net.nodes.map(n => [n.key, [Math.round(n.x), Math.round(n.y)]])) }; };
+const letGo = () => {
+  const d = drag; drag = null;
+  board.classList.remove('moving');
+  if (!d?.on || !d.node) return;
+  d.node.el.classList.remove('held');
+  spread(net.nodes, d.node);
+  saveSpots();
+  net.nodes.forEach(n => { spots[domId(n)] = [n.x, n.y]; putDown(n); });
+  $('#tidy').hidden = false;
+  cancelAnimationFrame(redraw); wires(); save();
+};
+board.addEventListener('pointerdown', e => {
+  if (!canvas() || e.button > 1) return;
+  stay();
+  fingers.set(e.pointerId, [e.clientX, e.clientY]);
+  if (fingers.size === 2) { letGo(); pinch = pinchOf(); return; }
+  if (e.button === 1) e.preventDefault();
+  else if (e.target.closest('button, input, label')) return;
+  drag = { id: e.pointerId, x: e.clientX, y: e.clientY, node: e.button ? null : nodeOf(e.target.closest('.card')), on: false, touch: e.pointerType !== 'mouse', event: e };
+});
+addEventListener('pointermove', e => {
+  if (!fingers.has(e.pointerId)) return;
+  fingers.set(e.pointerId, [e.clientX, e.clientY]);
+  if (pinch) {
+    if (fingers.size < 2) return;
+    const now = pinchOf(), to = zoomAt(pinch.x, pinch.y, clampK(view.k * now.d / pinch.d));
+    view = { ...to, x: to.x + now.x - pinch.x, y: to.y + now.y - pinch.y };
+    pinch = now; look();
+    return;
+  }
+  if (!drag || drag.id !== e.pointerId) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y, n = drag.node;
+  if (!drag.on) {
+    if (Math.hypot(dx, dy) < (drag.touch ? 8 : 4)) return;
+    drag.on = true;
+    board.setPointerCapture(e.pointerId);
+    board.classList.add('moving');
+    if (n) { remember(); delete plan.example; $('#undo').disabled = false; $('#redo').disabled = true; n.el.classList.add('held'); drag.from = [n.x, n.y]; setLit({ target: n.el }); }
+    else drag.from = [view.x, view.y];
+  }
+  if (!n) { view.x = drag.from[0] + dx; view.y = drag.from[1] + dy; look(); return; }
+  let x = drag.from[0] + dx / view.k, y = drag.from[1] + dy / view.k;
+  // Line up with the edges of other boxes when close to them.
+  const near = 8 / view.k, others = net.nodes.filter(m => m !== n);
+  const line = (v, at) => { const m = others.reduce((best, o) => Math.abs(o[at] - v) < Math.abs(best - v) ? o[at] : best, Infinity); return Math.abs(m - v) < near ? m : v; };
+  n.x = line(x, 'x'); n.y = line(y, 'y');
+  putDown(n);
+  cancelAnimationFrame(redraw); redraw = requestAnimationFrame(wires);
+});
+const lift = e => {
+  if (!fingers.delete(e.pointerId)) return;
+  if (pinch) { if (fingers.size < 2) pinch = null; drag = null; return; }
+  if (!drag || drag.id !== e.pointerId) return;
+  const { on, node, touch, event } = drag;
+  letGo();
+  if (on || e.type !== 'pointerup') return;
+  if (node && view.k < FAR) glide({ k: 1, x: board.clientWidth / 2 - (node.x + node.w / 2), y: (board.clientHeight - 100) / 2 - (node.y + node.h / 2) });
+  else if (touch) setLit(event);
+};
+addEventListener('pointerup', lift);
+addEventListener('pointercancel', lift);
+board.addEventListener('mousedown', e => { if (e.button === 1 && canvas()) e.preventDefault(); });
+
+// Moving with Tab or typing into a box that is out of sight brings it back.
+board.addEventListener('focusin', e => {
+  const n = canvas() && nodeOf(e.target.closest('.card'));
+  if (!n || drag) return;
+  const q = e.target.getBoundingClientRect(), o = board.getBoundingClientRect();
+  if (q.left < o.left || q.right > o.right || q.top < o.top || q.bottom > o.bottom) show(n);
+});
+document.addEventListener('keydown', e => {
+  if (!canvas() || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input, dialog')) return;
+  const move = { ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key];
+  if (e.key === '+' || e.key === '=') zoomTo(1.25);
+  else if (e.key === '-') zoomTo(.8);
+  else if (e.key === '0') fit(true);
+  else if (move) { stay(); view.x += move[0] * 80; view.y += move[1] * 80; look(); }
+  else return;
+  e.preventDefault();
+});
+
+// Projects: one plan per factory, kept on this device and, when the page can, in its database.
+// shelf.list holds { plan, stamp, edited, dirty } by id. stamp is the last version known to be in the database.
+let shelf = { open: '', list: {} }, starter = null, base = null, saving, timerId = '', cut = false;
+const steps = {}, chain = {};
+const say = t => { $('#saved').textContent = t; $('#saved').className = t === 'Saved' || t === 'Saving' || t === 'Saved on this device' ? 'sr' : ''; };
+const keepLocal = () => { try { localStorage.setItem('planner-projects', JSON.stringify(shelf)); return true; } catch { return false; } };
+const valid = p => p && Array.isArray(p.cards) && Array.isArray(p.goals)
+  && p.cards.every(c => Array.isArray(c.rows) && (c.recipe ? RECIPE[c.recipe] : ITEMS[c.item])) && p.goals.every(g => ITEMS[g.item]);
+
+// One write at a time for each project.
+const queue = (id, job) => chain[id] = (chain[id] || Promise.resolve()).then(job);
+const push = id => base && queue(id, async () => {
+  const it = shelf.list[id];
+  if (!it?.dirty) return;
+  const text = JSON.stringify(it.plan), stamp = Math.max(Date.now(), it.stamp + 1);
+  try {
+    await base.doc(id).set({ plan: text, stamp });
+    it.stamp = stamp;
+    if (JSON.stringify(it.plan) === text) { it.dirty = false; say('Saved'); }
+    keepLocal();
+  } catch { say('Saved on this device only'); }
+});
+const save = () => {
+  const id = shelf.open, it = shelf.list[id] ||= { stamp: 0 };
+  if (starter === id) starter = null;
+  Object.assign(it, { plan, edited: Date.now(), dirty: true });
+  const ok = keepLocal();
+  if (base) say('Saving'); else say(ok ? cut ? 'Saved on this device only' : 'Saved on this device' : 'Not saved');
+  if (timerId && timerId !== id) push(timerId);
+  timerId = id;
+  clearTimeout(saving); saving = setTimeout(() => push(id), 700);
+};
+
+const openProject = id => {
+  if (shelf.open) steps[shelf.open] = { past, future };
+  shelf.open = id; plan = shelf.list[id].plan;
+  ({ past, future } = steps[id] || { past: [], future: [] });
+  typing = null; flash = null; hold = null; spots = {}; fresh = true;
+  if ($('#board').contains(document.activeElement) || document.activeElement === $('#name')) document.activeElement.blur();
+  $('#toast').hidden = true;
+  keepLocal(); render();
+};
+const addProject = p => {
+  const id = uid(), names = Object.values(shelf.list).map(i => i.plan.name), first = p.name;
+  for (let k = 2; names.includes(p.name); k++) p.name = `${first} ${k}`;
+  delete p.example;
+  if (starter) { delete shelf.list[starter]; starter = null; }
+  shelf.list[id] = { plan: p, stamp: 0 };
+  openProject(id); save();
+};
+const byDate = () => Object.entries(shelf.list).sort((a, b) => (b[1].edited || b[1].stamp) - (a[1].edited || a[1].stamp));
+const dropProject = id => {
+  const it = shelf.list[id], was = shelf.open === id;
+  delete shelf.list[id];
+  if (base && it.stamp) queue(id, () => base.doc(id).delete().catch(() => say('Could not delete it online')));
+  if (!Object.keys(shelf.list).length) { const k = uid(); shelf.list[k] = { plan: blank(), stamp: 0 }; starter = k; }
+  if (was) openProject(byDate()[0][0]); else keepLocal();
+  listProjects();
+  toast(`Deleted ${it.plan.name || 'the project'}`, () => {
+    $('#projects').close();
+    if (starter) { delete shelf.list[starter]; starter = null; }
+    shelf.list[id] = { ...it, dirty: true };
+    openProject(id); push(id);
+  });
+};
+const listProjects = () => {
+  $('#shelf').innerHTML = byDate().map(([id, { plan: p }]) => {
+    const s = solve(p), ends = p.goals.length ? p.goals.map(g => g.item) : p.cards.filter(c => c.recipe).map(c => RECIPE[c.recipe].item).filter(i => !s.used[i]);
+    const pics = [...new Set(ends.length ? ends : p.cards.map(c => c.item).filter(Boolean))].slice(0, 3);
+    return `<div class="proj${id === shelf.open ? ' now' : ''}"><button class="opt" data-act="open" data-id="${esc(id)}"${id === shelf.open ? ' aria-current="true"' : ''}><span class="pics n${pics.length}">${pics.map(i => picture(i, pics.length > 1 ? 30 : 48)).join('') || ic('folder')}</span><span class="what"><strong>${esc(p.name || 'No name')}</strong><em>${plural(s.machines, 'Machine')}</em></span></button><button class="tool" data-act="pmenu" data-id="${esc(id)}" aria-label="Options for ${esc(p.name || 'this project')}" title="Options">${ic('dots')}</button></div>`;
+  }).join('');
+};
+
+// Bring this device and the database together. What was changed on both sides is kept twice, never lost.
+const merge = (docs, sure) => {
+  const there = new Set();
+  let swap = false, moved = '';
+  for (const d of docs) {
+    const got = d.data(); let stored = null;
+    try { stored = JSON.parse(got.plan); } catch {}
+    if (!valid(stored)) continue;
+    there.add(d.id);
+    const it = shelf.list[d.id], stamp = got.stamp || 0;
+    if (it?.dirty && it.stamp !== stamp) {
+      const twin = uid();
+      shelf.list[twin] = { ...it, plan: { ...it.plan, name: `${it.plan.name} (this device)`.slice(0, 80) }, stamp: 0 };
+      if (shelf.open === d.id) { shelf.open = twin; moved = it.plan.name; swap = true; }
+    } else if (it && (it.dirty || it.stamp === stamp)) continue;
+    else if (shelf.open === d.id) swap = true;
+    shelf.list[d.id] = { plan: stored, stamp, edited: stamp };
+  }
+  // A project that was saved before and is gone now was deleted somewhere else.
+  if (sure) for (const [id, it] of Object.entries(shelf.list)) if (it.stamp && !it.dirty && !there.has(id)) delete shelf.list[id];
+  if (starter && there.size) { delete shelf.list[starter]; starter = null; }
+  if (!Object.keys(shelf.list).length) { starter = uid(); shelf.list[starter] = { plan: example(), stamp: 0 }; }
+  if (!shelf.list[shelf.open]) { shelf.open = ''; openProject(byDate()[0][0]); }
+  else if (swap) { plan = shelf.list[shelf.open].plan; if (!moved) { past = []; future = []; } fresh = true; keepLocal(); render(); }
+  if (moved) toast(`${moved} was changed on another device. Yours is kept as a copy`);
+};
+const connect = async () => {
+  const db = await window.claude?.use?.('db').catch(() => null);
+  if (!db) return;
+  try {
+    const table = db.collection('plans'), snap = await table.get(), old = !!snap.metadata?.fromCache;
+    if (old && !snap.docs.length) return;
+    base = { doc: id => db.doc('plans/' + id) };
+    merge(snap.docs, !old);
+    keepLocal();
+    if (snap.docs.length) say('Saved');
+    for (const id in shelf.list) if (shelf.list[id].dirty) push(id);
+  } catch { cut = true; say('Saved on this device only'); }
+};
+
+const start = data => {
+  let kept = null, before = null;
+  try {
+    alts = localStorage.getItem('planner-alts') !== '0';
+    kept = JSON.parse(localStorage.getItem('planner-projects'));
+    before = JSON.parse(localStorage.getItem('planner-plan'));
+  } catch {}
+  for (const [id, it] of Object.entries(kept?.list || {})) if (valid(it?.plan)) shelf.list[id] = { ...it, stamp: it.stamp || 0 };
+  // The single plan from before there were projects becomes the first project.
+  if (!kept && valid(before?.plan) && !before.plan.example) shelf.list.main = { plan: before.plan, stamp: before.stamp || 0, edited: before.stamp || Date.now(), dirty: !before.stamp };
+  let id = data?.id || kept?.open;
+  if (valid(data?.plan) && id) { shelf.list[id] ||= { stamp: 0 }; shelf.list[id].plan = data.plan; steps[id] = { past: data.past || [], future: data.future || [] }; }
+  if (!Object.keys(shelf.list).length) { starter = uid(); shelf.list[starter] = { plan: example(), stamp: 0 }; }
+  openProject(shelf.list[id] ? id : byDate()[0][0]);
+  document.fonts?.ready.then(() => { if (drag) return; if (untouched()) fresh = true; render(); });
+  stacked.addEventListener('change', render);
+  let size = board.clientWidth;
+  new ResizeObserver(() => { const w = board.clientWidth; if (w !== size && canvas()) { view.x += (w - size) / 2; look(); } size = w; }).observe(board);
+  connect();
+};
+window.claude?.hot?.snapshot?.(() => ({ id: shelf.open, plan, past: past.slice(-20), future: future.slice(-20) }));
+if (window.claude?.hot?.ready) window.claude.hot.ready(start); else start(window.claude?.hot?.data ?? {});
+
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Machine planner</title>
+<meta name="claude:search" content="A factory planner for the game Satisfactory. You type in groups of machines and what each one makes per minute, then pick the next thing to craft from a picture list that only shows recipes you have the parts for. Set a goal such as rotors and the missing steps appear as dashed blue cards, always as whole machines at full speed. Drag the board to move, scroll to zoom, and drag the boxes. Keeps several projects, one per factory. Also known as a production planner, factory calculator or resource manager. Orange header over a concrete-coloured board of cards joined by lines.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600;700&display=swap">
+<style>
+/*STYLE*/
+</style>
+</head>
+<body>
+<claude-header class="top">
+  <button id="open-projects" data-act="projects" title="Projects"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5V18a1.5 1.5 0 0 0 1.5 1.5h15A1.5 1.5 0 0 0 21 18V9a1.5 1.5 0 0 0-1.5-1.5H12L10 5H4.5A1.5 1.5 0 0 0 3 6.5z"/></svg><span>Projects</span></button>
+  <h1><label class="sr" for="name">Factory name</label><input id="name" data-f="name" autocomplete="off" spellcheck="false" value="Iron works"></h1>
+  <div class="sum" id="sum"></div>
+  <span id="saved" class="sr" role="status"></span>
+  <button id="undo" data-act="undo" aria-label="Undo" title="Undo"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
+  <button id="redo" data-act="redo" aria-label="Redo" title="Redo"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
+  <button id="wipe" data-act="wipe" title="Clear all"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg><span>Clear all</span></button>
+  <button id="more-menu" data-act="menu" aria-label="More" title="More"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.6"/></svg></button>
+</claude-header>
+<div class="sum" id="sum2"></div>
+<main id="board"><div id="flow"></div></main>
+<div class="zoom" id="zoom" role="group" aria-label="View">
+  <button data-act="zoomin" aria-label="Zoom in" title="Zoom in"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+  <button data-act="zoomout" aria-label="Zoom out" title="Zoom out"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+  <button data-act="fit" aria-label="Show everything" title="Show everything"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+  <button data-act="tidy" id="tidy" aria-label="Tidy up the boxes" title="Tidy up the boxes" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v4H4zM14 15h6v4h-6z"/></svg></button>
+</div>
+<div id="todo"></div>
+<nav class="dock" aria-label="Add">
+  <button class="btn main" id="add" data-act="add"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Machines</button>
+  <button class="btn" id="bring" data-act="bring"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Resource</button>
+  <button class="btn" id="setgoal" data-act="goal"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Goal</button>
+</nav>
+<dialog id="pick" aria-labelledby="ptitle">
+  <div class="dtop">
+    <div class="head" id="ptitle"></div>
+    <div class="line"><form id="find" class="find"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14a7 7 0 0 0 0-14M16.5 16.5L21 21"/></svg><input id="q" type="search" autocomplete="off" aria-label="Search" placeholder="Search"></form>
+    <label class="check" id="altbox"><input type="checkbox" id="alts" checked>Alternates</label></div>
+  </div>
+  <div id="list"></div>
+</dialog>
+<dialog id="projects" aria-labelledby="projects-title">
+  <div class="dtop"><div class="head"><div><h2 id="projects-title">Projects</h2></div><button class="tool" data-act="close" aria-label="Close"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div></div>
+  <div id="shelf"></div>
+  <button class="btn main" data-act="fresh"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New project</button>
+</dialog>
+<dialog id="menu" aria-label="Options"></dialog>
+<dialog id="sure" aria-labelledby="sure-title" aria-describedby="sure-text">
+  <h2 id="sure-title"></h2>
+  <p id="sure-text">This removes every box and goal in this project. Your other projects stay.</p>
+  <div class="two"><button class="btn" data-act="close" autofocus>Cancel</button><button class="btn danger" data-act="clear">Clear all</button></div>
+</dialog>
+<div id="toast" role="status" hidden><span></span><button>Undo</button></div>
+<script>
+{
+/*SCRIPT*/
+}
+</script>
+</body>
+</html>
